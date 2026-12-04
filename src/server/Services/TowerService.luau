@@ -71,6 +71,8 @@ local coinMultiplierProvider: ((Player) -> number)? = nil
 local checkpointLockProvider: ((Player) -> boolean)? = nil
 local midFallCallback: ((Player, number) -> ())? = nil
 local tetherCheckProvider: ((Player) -> boolean)? = nil
+local summitCallback: ((Player, number, number) -> ())? = nil
+local teleportGraceCallback: ((Player, number) -> ())? = nil
 
 local function applyTrim(parent: BasePart, trimColor: Color3)
 	local trim = Instance.new("Part")
@@ -658,6 +660,48 @@ function TowerService.SetTetherCheckProvider(fn: (Player) -> boolean)
 	tetherCheckProvider = fn
 end
 
+function TowerService.SetSummitCallback(fn: (Player, number, number) -> ())
+	summitCallback = fn
+end
+
+function TowerService.SetTeleportGraceCallback(fn: (Player, number) -> ())
+	teleportGraceCallback = fn
+end
+
+function TowerService.SyncCoins(player: Player, newCoins: number)
+	local state = playerStates[player]
+	if state then
+		state.Coins = newCoins
+		sendProgress(player)
+	end
+end
+
+function TowerService.GetLastBounceTime(player: Player): number
+	local state = playerStates[player]
+	return if state then state.LastBounceTime else 0
+end
+
+function TowerService.ResetClimb(player: Player)
+	local state = playerStates[player]
+	if not state then
+		return
+	end
+	state.Stage = 0
+	state.RunStartTime = os.clock()
+	state.LastSafeCFrame = checkpointCFrames[0]
+	state.FallNotified = false
+	if teleportGraceCallback then
+		teleportGraceCallback(player, 2.5)
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = checkpointCFrames[0]
+	end
+	sendProgress(player)
+end
+
 function TowerService.GetPlayerState(player: Player): PlayerTowerState?
 	return playerStates[player]
 end
@@ -695,6 +739,9 @@ function TowerService.RewindPlayerToSafe(player: Player): boolean
 		return false
 	end
 
+	if teleportGraceCallback then
+		teleportGraceCallback(player, 2.5)
+	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.CFrame = state.LastSafeCFrame * CFrame.new(0, 2, 0)
 	state.FallNotified = false
@@ -734,6 +781,9 @@ function TowerService.ForceAdvanceStage(player: Player): boolean
 		DataService.SyncToClient(player)
 	end
 
+	if teleportGraceCallback then
+		teleportGraceCallback(player, 2.5)
+	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if root and root:IsA("BasePart") then
@@ -779,6 +829,9 @@ function TowerService.TryReachStage(player: Player, targetStage: number, title: 
 				profile.BestSummitSeconds = runDuration
 			end
 			AnalyticsService.LogFunnelStep(player, "SummitReached")
+			if summitCallback then
+				summitCallback(player, profile.Summits, runDuration)
+			end
 			Net.GetEvent("ToastNotification")
 				:FireAllClients(`@{player.DisplayName} CONQUERED THE 500m SUMMIT in {runDuration}s!`, "Success")
 		end

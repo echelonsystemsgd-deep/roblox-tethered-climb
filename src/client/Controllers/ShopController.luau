@@ -1,0 +1,487 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared.Config.GameConfig)
+local Cosmetics = require(Shared.Config.Cosmetics)
+local Net = require(Shared.Net)
+
+local localPlayer = Players.LocalPlayer
+
+type RetentionSnapshot = {
+	Coins: number,
+	Prestige: number,
+	Summits: number,
+	OwnedCosmetics: { [string]: boolean },
+	Equipped: { Trail: string?, RopeSkin: string?, Aura: string? },
+	DailyStreakCount: number,
+	CanClaimDaily: boolean,
+	SessionSeconds: number,
+	ClaimedChests: { [string]: boolean },
+}
+
+local ShopController = {}
+
+local shopModal: Frame? = nil
+local contentScroll: ScrollingFrame? = nil
+local notifyDot: Frame? = nil
+local currentTab: string = "Cosmetics"
+local latestState: RetentionSnapshot? = nil
+
+local function styleBox(frame: GuiObject, borderColor: Color3, radius: number?)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius or 6)
+	corner.Parent = frame
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = borderColor
+	stroke.Transparency = 0.35
+	stroke.Thickness = 1
+	stroke.Parent = frame
+end
+
+local function clearContent()
+	if not contentScroll then
+		return
+	end
+	for _, child in ipairs(contentScroll:GetChildren()) do
+		if not child:IsA("UIListLayout") then
+			child:Destroy()
+		end
+	end
+end
+
+local function renderCosmeticsTab()
+	if not contentScroll then
+		return
+	end
+	clearContent()
+
+	local state = latestState
+	for _, item in ipairs(Cosmetics.Items) do
+		local owned = state ~= nil and state.OwnedCosmetics[item.Id] == true
+		local equipped = state ~= nil
+			and (
+				(item.Category == "Trail" and state.Equipped.Trail == item.Id)
+				or (item.Category == "RopeSkin" and state.Equipped.RopeSkin == item.Id)
+				or (item.Category == "Aura" and state.Equipped.Aura == item.Id)
+			)
+
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, 0, 0, 56)
+		row.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+		row.BackgroundTransparency = 0.14
+		row.Parent = contentScroll
+		styleBox(row, item.PrimaryColor, 5)
+
+		local swatch = Instance.new("Frame")
+		swatch.Size = UDim2.fromOffset(10, 38)
+		swatch.Position = UDim2.fromOffset(8, 9)
+		swatch.BackgroundColor3 = item.PrimaryColor
+		swatch.BorderSizePixel = 0
+		swatch.Parent = row
+		styleBox(swatch, item.SecondaryColor, 3)
+
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(0.64, -18, 0, 22)
+		title.Position = UDim2.fromOffset(26, 6)
+		title.BackgroundTransparency = 1
+		title.Font = Enum.Font.GothamBold
+		title.TextColor3 = GameConfig.Colors.CrispWhite
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.TextSize = 13
+		title.Text = `{item.Name}  [{string.upper(item.Category)}]`
+		title.Parent = row
+
+		local desc = Instance.new("TextLabel")
+		desc.Size = UDim2.new(0.64, -18, 0, 20)
+		desc.Position = UDim2.fromOffset(26, 28)
+		desc.BackgroundTransparency = 1
+		desc.Font = Enum.Font.GothamMedium
+		desc.TextColor3 = GameConfig.Colors.SoftAmethyst
+		desc.TextXAlignment = Enum.TextXAlignment.Left
+		desc.TextSize = 11
+		desc.TextTruncate = Enum.TextTruncate.AtEnd
+		desc.Text = item.Description
+		desc.Parent = row
+
+		local btn = Instance.new("TextButton")
+		btn.AnchorPoint = Vector2.new(1, 0.5)
+		btn.Position = UDim2.new(1, -10, 0.5, 0)
+		btn.Size = UDim2.fromOffset(112, 34)
+		btn.Font = Enum.Font.GothamBold
+		btn.TextSize = 12
+		if equipped then
+			btn.BackgroundColor3 = GameConfig.Colors.SuccessMint
+			btn.TextColor3 = GameConfig.Colors.Obsidian
+			btn.Text = "EQUIPPED"
+		elseif owned then
+			btn.BackgroundColor3 = GameConfig.Colors.SoftAmethyst
+			btn.TextColor3 = GameConfig.Colors.Obsidian
+			btn.Text = "EQUIP"
+		else
+			btn.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+			btn.TextColor3 = GameConfig.Colors.Obsidian
+			btn.Text = `{item.PriceCoins} COINS`
+		end
+		btn.Parent = row
+		styleBox(btn, GameConfig.Colors.ChampagneGold, 5)
+
+		btn.Activated:Connect(function()
+			Net.GetEvent("BuyOrEquipCosmetic"):FireServer(item.Id)
+		end)
+	end
+end
+
+local function renderRewardsTab()
+	if not contentScroll then
+		return
+	end
+	clearContent()
+
+	local state = latestState
+
+	-- 1. Daily Login Streak Card
+	local dailyRow = Instance.new("Frame")
+	dailyRow.Size = UDim2.new(1, 0, 0, 62)
+	dailyRow.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+	dailyRow.Parent = contentScroll
+	styleBox(dailyRow, GameConfig.Colors.ChampagneGold, 6)
+
+	local dailyTitle = Instance.new("TextLabel")
+	dailyTitle.Size = UDim2.new(0.65, 0, 0, 24)
+	dailyTitle.Position = UDim2.fromOffset(12, 8)
+	dailyTitle.BackgroundTransparency = 1
+	dailyTitle.Font = Enum.Font.GothamBold
+	dailyTitle.TextColor3 = GameConfig.Colors.ChampagneGold
+	dailyTitle.TextXAlignment = Enum.TextXAlignment.Left
+	dailyTitle.TextSize = 14
+	dailyTitle.Text = `DAILY LOGIN STREAK (DAY {if state then state.DailyStreakCount else 0} / 7)`
+	dailyTitle.Parent = dailyRow
+
+	local dailySub = Instance.new("TextLabel")
+	dailySub.Size = UDim2.new(0.65, 0, 0, 20)
+	dailySub.Position = UDim2.fromOffset(12, 34)
+	dailySub.BackgroundTransparency = 1
+	dailySub.Font = Enum.Font.GothamMedium
+	dailySub.TextColor3 = GameConfig.Colors.CrispWhite
+	dailySub.TextXAlignment = Enum.TextXAlignment.Left
+	dailySub.TextSize = 11
+	dailySub.Text = "Escalating Coins daily + Free Instant Save Token on Day 7!"
+	dailySub.Parent = dailyRow
+
+	local dailyBtn = Instance.new("TextButton")
+	dailyBtn.AnchorPoint = Vector2.new(1, 0.5)
+	dailyBtn.Position = UDim2.new(1, -10, 0.5, 0)
+	dailyBtn.Size = UDim2.fromOffset(116, 36)
+	dailyBtn.Font = Enum.Font.GothamBold
+	dailyBtn.TextSize = 12
+	local canDaily = state == nil or state.CanClaimDaily
+	dailyBtn.BackgroundColor3 = if canDaily then GameConfig.Colors.ChampagneGold else GameConfig.Colors.SlateDark
+	dailyBtn.TextColor3 = if canDaily then GameConfig.Colors.Obsidian else GameConfig.Colors.CrispWhite
+	dailyBtn.Text = if canDaily then "CLAIM DAILY" else "CLAIMED"
+	dailyBtn.Parent = dailyRow
+	styleBox(dailyBtn, GameConfig.Colors.ChampagneGold, 5)
+	dailyBtn.Activated:Connect(function()
+		Net.GetEvent("ClaimDailyStreak"):FireServer()
+	end)
+
+	-- 2. Timed Playtime Chests (5m / 15m / 30m)
+	for _, chest in ipairs(Cosmetics.PlaytimeChests) do
+		local claimed = state ~= nil and state.ClaimedChests[chest.Id] == true
+		local row = Instance.new("Frame")
+		row.Size = UDim2.new(1, 0, 0, 52)
+		row.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+		row.BackgroundTransparency = 0.16
+		row.Parent = contentScroll
+		styleBox(row, GameConfig.Colors.SoftAmethyst, 5)
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(0.66, 0, 1, 0)
+		lbl.Position = UDim2.fromOffset(12, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextColor3 = GameConfig.Colors.CrispWhite
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextSize = 13
+		local bonus = if chest.BonusSaveTokens > 0 then ` + {chest.BonusSaveTokens} Save Token` else ""
+		lbl.Text = `{chest.Label}  ·  +{chest.Coins} Coins{bonus}`
+		lbl.Parent = row
+
+		local cBtn = Instance.new("TextButton")
+		cBtn.AnchorPoint = Vector2.new(1, 0.5)
+		cBtn.Position = UDim2.new(1, -10, 0.5, 0)
+		cBtn.Size = UDim2.fromOffset(116, 32)
+		cBtn.Font = Enum.Font.GothamBold
+		cBtn.TextSize = 12
+		cBtn.BackgroundColor3 = if claimed then GameConfig.Colors.SlateDark else GameConfig.Colors.SoftAmethyst
+		cBtn.TextColor3 = if claimed then GameConfig.Colors.CrispWhite else GameConfig.Colors.Obsidian
+		cBtn.Text = if claimed then "CLAIMED" else "CLAIM"
+		cBtn.Parent = row
+		styleBox(cBtn, GameConfig.Colors.SoftAmethyst, 5)
+		cBtn.Activated:Connect(function()
+			Net.GetEvent("ClaimPlaytimeChest"):FireServer(chest.Id)
+		end)
+	end
+
+	-- 3. Creator Codes Input
+	local codeRow = Instance.new("Frame")
+	codeRow.Size = UDim2.new(1, 0, 0, 56)
+	codeRow.BackgroundColor3 = GameConfig.Colors.Obsidian
+	codeRow.Parent = contentScroll
+	styleBox(codeRow, GameConfig.Colors.ChampagneGold, 5)
+
+	local codeBox = Instance.new("TextBox")
+	codeBox.Size = UDim2.new(0.65, -16, 0, 34)
+	codeBox.Position = UDim2.fromOffset(10, 11)
+	codeBox.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+	codeBox.Font = Enum.Font.GothamBold
+	codeBox.TextColor3 = GameConfig.Colors.CrispWhite
+	codeBox.PlaceholderColor3 = GameConfig.Colors.SoftAmethyst
+	codeBox.PlaceholderText = "ENTER CODE (e.g. MERCIAN)"
+	codeBox.Text = ""
+	codeBox.TextSize = 13
+	codeBox.ClearTextOnFocus = false
+	codeBox.Parent = codeRow
+	styleBox(codeBox, GameConfig.Colors.SoftAmethyst, 4)
+
+	local redeemBtn = Instance.new("TextButton")
+	redeemBtn.AnchorPoint = Vector2.new(1, 0.5)
+	redeemBtn.Position = UDim2.new(1, -10, 0.5, 0)
+	redeemBtn.Size = UDim2.fromOffset(116, 34)
+	redeemBtn.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	redeemBtn.Font = Enum.Font.GothamBold
+	redeemBtn.TextColor3 = GameConfig.Colors.Obsidian
+	redeemBtn.TextSize = 12
+	redeemBtn.Text = "REDEEM"
+	redeemBtn.Parent = codeRow
+	styleBox(redeemBtn, GameConfig.Colors.ChampagneGold, 5)
+	redeemBtn.Activated:Connect(function()
+		if codeBox.Text ~= "" then
+			Net.GetEvent("RedeemCreatorCode"):FireServer(codeBox.Text)
+			codeBox.Text = ""
+		end
+	end)
+
+	-- 4. 500m Summit Prestige / Rebirth Row
+	local prestigeRow = Instance.new("Frame")
+	prestigeRow.Size = UDim2.new(1, 0, 0, 56)
+	prestigeRow.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+	prestigeRow.Parent = contentScroll
+	styleBox(prestigeRow, GameConfig.Colors.ChampagneGold, 5)
+
+	local pLbl = Instance.new("TextLabel")
+	pLbl.Size = UDim2.new(0.65, 0, 1, 0)
+	pLbl.Position = UDim2.fromOffset(12, 0)
+	pLbl.BackgroundTransparency = 1
+	pLbl.Font = Enum.Font.GothamBold
+	pLbl.TextColor3 = GameConfig.Colors.ChampagneGold
+	pLbl.TextXAlignment = Enum.TextXAlignment.Left
+	pLbl.TextSize = 13
+	local pLevel = if state then state.Prestige else 0
+	pLbl.Text = `PRESTIGE {pLevel}  ·  +{pLevel * 15}% PERMANENT COINS`
+	pLbl.Parent = prestigeRow
+
+	local pBtn = Instance.new("TextButton")
+	pBtn.AnchorPoint = Vector2.new(1, 0.5)
+	pBtn.Position = UDim2.new(1, -10, 0.5, 0)
+	pBtn.Size = UDim2.fromOffset(116, 34)
+	pBtn.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	pBtn.Font = Enum.Font.GothamBold
+	pBtn.TextColor3 = GameConfig.Colors.Obsidian
+	pBtn.TextSize = 12
+	pBtn.Text = "ASCEND (500m)"
+	pBtn.Parent = prestigeRow
+	styleBox(pBtn, GameConfig.Colors.ChampagneGold, 5)
+	pBtn.Activated:Connect(function()
+		Net.GetEvent("RequestPrestige"):FireServer()
+	end)
+end
+
+local function refreshCurrentTab()
+	if currentTab == "Cosmetics" then
+		renderCosmeticsTab()
+	else
+		renderRewardsTab()
+	end
+end
+
+local function buildUi()
+	local playerGui = localPlayer:WaitForChild("PlayerGui")
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "TetheredShopUi"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = playerGui
+
+	-- Responsive Mobile/Desktop UIScale for modals on 390x844 viewports
+	local modalScale = Instance.new("UIScale")
+	local function updateScale()
+		local cam = Workspace.CurrentCamera
+		if cam then
+			local minDim = math.min(cam.ViewportSize.X, cam.ViewportSize.Y)
+			modalScale.Scale = if minDim < 520 then math.clamp(minDim / 520, 0.72, 1) else 1
+		end
+	end
+
+	-- Compact Left-Rail SHOP & REWARDS Button (sits cleanly below Passes & Boosts)
+	local openBtn = Instance.new("TextButton")
+	openBtn.Name = "OpenShopBtn"
+	openBtn.AnchorPoint = Vector2.new(0, 0.5)
+	openBtn.Position = UDim2.new(0, 16, 0.5, 144)
+	openBtn.Size = UDim2.fromOffset(232, 36)
+	openBtn.BackgroundColor3 = GameConfig.Colors.Obsidian
+	openBtn.BackgroundTransparency = 0.12
+	openBtn.Font = Enum.Font.GothamBold
+	openBtn.TextColor3 = GameConfig.Colors.CrispWhite
+	openBtn.TextSize = 13
+	openBtn.Text = "SKINS, CHESTS & CODES"
+	openBtn.Parent = gui
+	styleBox(openBtn, GameConfig.Colors.SoftAmethyst, 6)
+
+	local dot = Instance.new("Frame")
+	dot.Size = UDim2.fromOffset(10, 10)
+	dot.AnchorPoint = Vector2.new(1, 0)
+	dot.Position = UDim2.new(1, -6, 0, 6)
+	dot.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	dot.Visible = false
+	dot.Parent = openBtn
+	styleBox(dot, GameConfig.Colors.ChampagneGold, 99)
+	notifyDot = dot
+
+	-- Main Dark-Luxury Shop & Rewards Modal
+	local modal = Instance.new("Frame")
+	modal.Name = "ShopModal"
+	modal.AnchorPoint = Vector2.new(0.5, 0.5)
+	modal.Position = UDim2.fromScale(0.5, 0.5)
+	modal.Size = UDim2.fromOffset(500, 450)
+	modal.BackgroundColor3 = GameConfig.Colors.Obsidian
+	modal.BackgroundTransparency = 0.04
+	modal.Visible = false
+	modal.Parent = gui
+	styleBox(modal, GameConfig.Colors.ChampagneGold, 8)
+	modalScale.Parent = modal
+	shopModal = modal
+
+	updateScale()
+	local cam = Workspace.CurrentCamera
+	if cam then
+		cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+	end
+
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.new(1, -56, 0, 38)
+	title.Position = UDim2.fromOffset(16, 6)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBold
+	title.TextColor3 = GameConfig.Colors.ChampagneGold
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextSize = 17
+	title.Text = "TETHERED · SKINS, REWARDS & CODES"
+	title.Parent = modal
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.AnchorPoint = Vector2.new(1, 0)
+	closeBtn.Position = UDim2.new(1, -12, 0, 10)
+	closeBtn.Size = UDim2.fromOffset(30, 30)
+	closeBtn.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.TextColor3 = GameConfig.Colors.CrispWhite
+	closeBtn.TextSize = 14
+	closeBtn.Text = "X"
+	closeBtn.Parent = modal
+	styleBox(closeBtn, GameConfig.Colors.SoftAmethyst, 5)
+	closeBtn.Activated:Connect(function()
+		modal.Visible = false
+	end)
+
+	-- Tabs
+	local tabCosmetics = Instance.new("TextButton")
+	tabCosmetics.Size = UDim2.new(0.47, 0, 0, 32)
+	tabCosmetics.Position = UDim2.fromOffset(14, 48)
+	tabCosmetics.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	tabCosmetics.Font = Enum.Font.GothamBold
+	tabCosmetics.TextColor3 = GameConfig.Colors.Obsidian
+	tabCosmetics.TextSize = 13
+	tabCosmetics.Text = "TRAILS, ROPES & AURAS"
+	tabCosmetics.Parent = modal
+	styleBox(tabCosmetics, GameConfig.Colors.ChampagneGold, 5)
+
+	local tabRewards = Instance.new("TextButton")
+	tabRewards.Size = UDim2.new(0.47, 0, 0, 32)
+	tabRewards.Position = UDim2.new(0.53, -14, 0, 48)
+	tabRewards.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+	tabRewards.Font = Enum.Font.GothamBold
+	tabRewards.TextColor3 = GameConfig.Colors.CrispWhite
+	tabRewards.TextSize = 13
+	tabRewards.Text = "CHESTS, DAILY & CODES"
+	tabRewards.Parent = modal
+	styleBox(tabRewards, GameConfig.Colors.SoftAmethyst, 5)
+
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Position = UDim2.fromOffset(14, 90)
+	scroll.Size = UDim2.new(1, -28, 1, -104)
+	scroll.BackgroundTransparency = 1
+	scroll.ScrollBarThickness = 4
+	scroll.ScrollBarImageColor3 = GameConfig.Colors.ChampagneGold
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.Parent = modal
+	contentScroll = scroll
+
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
+	list.Parent = scroll
+
+	local function selectTab(name: string)
+		currentTab = name
+		local isCos = name == "Cosmetics"
+		tabCosmetics.BackgroundColor3 = if isCos
+			then GameConfig.Colors.ChampagneGold
+			else GameConfig.Colors.MidnightPurple
+		tabCosmetics.TextColor3 = if isCos then GameConfig.Colors.Obsidian else GameConfig.Colors.CrispWhite
+		tabRewards.BackgroundColor3 = if not isCos
+			then GameConfig.Colors.ChampagneGold
+			else GameConfig.Colors.MidnightPurple
+		tabRewards.TextColor3 = if not isCos then GameConfig.Colors.Obsidian else GameConfig.Colors.CrispWhite
+		refreshCurrentTab()
+	end
+
+	tabCosmetics.Activated:Connect(function()
+		selectTab("Cosmetics")
+	end)
+	tabRewards.Activated:Connect(function()
+		selectTab("Rewards")
+	end)
+
+	openBtn.Activated:Connect(function()
+		modal.Visible = not modal.Visible
+		if modal.Visible then
+			refreshCurrentTab()
+		end
+	end)
+
+	selectTab("Cosmetics")
+end
+
+function ShopController.Init()
+	buildUi()
+end
+
+function ShopController.Start()
+	Net.GetEvent("RetentionStateSync").OnClientEvent:Connect(function(snapshot: RetentionSnapshot)
+		latestState = snapshot
+		if notifyDot then
+			notifyDot.Visible = snapshot.CanClaimDaily
+		end
+		if shopModal and shopModal.Visible then
+			refreshCurrentTab()
+		end
+	end)
+end
+
+return ShopController

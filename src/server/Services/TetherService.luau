@@ -388,6 +388,19 @@ function TetherService.GetPartner(player: Player): Player?
 	return pair.PlayerA
 end
 
+function TetherService.ApplyRopeSkin(player: Player, primary: Color3?, secondary: Color3?)
+	local pair = activePairs[player]
+	if not pair then
+		return
+	end
+	if pair.BeamPrimary and primary then
+		pair.BeamPrimary.Color = ColorSequence.new(primary)
+	end
+	if pair.BeamCore and secondary then
+		pair.BeamCore.Color = ColorSequence.new(secondary)
+	end
+end
+
 local function removeFromQuickPair(player: Player)
 	for i = #quickPairQueue, 1, -1 do
 		if quickPairQueue[i] == player then

@@ -27,6 +27,12 @@ export type RemoteName =
 	| "ToggleCoil"
 	| "RestartClimb"
 	| "OfferStarterPack"
+	| "BuyOrEquipCosmetic"
+	| "ClaimPlaytimeChest"
+	| "ClaimDailyStreak"
+	| "RedeemCreatorCode"
+	| "RequestPrestige"
+	| "RetentionStateSync"
 
 local REMOTE_NAMES: { RemoteName } = {
 	"RequestTether",
@@ -50,6 +56,12 @@ local REMOTE_NAMES: { RemoteName } = {
 	"ToggleCoil",
 	"RestartClimb",
 	"OfferStarterPack",
+	"BuyOrEquipCosmetic",
+	"ClaimPlaytimeChest",
+	"ClaimDailyStreak",
+	"RedeemCreatorCode",
+	"RequestPrestige",
+	"RetentionStateSync",
 }
 
 local Net = {}
