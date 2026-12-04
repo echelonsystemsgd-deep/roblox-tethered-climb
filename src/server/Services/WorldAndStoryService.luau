@@ -1,6 +1,5 @@
 --!strict
 
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -577,14 +576,6 @@ function WorldAndStoryService.Init()
 	local root = Instance.new("Folder")
 	root.Name = "TetheredAtmosphereWorld"
 	root.Parent = Workspace
-
-	-- Starlight Skybox Polish
-	if not Lighting:FindFirstChildOfClass("Sky") then
-		local sky = Instance.new("Sky")
-		sky.StarCount = 3000
-		sky.CelestialBodiesShown = true
-		sky.Parent = Lighting
-	end
 
 	table.clear(orbitMonoliths)
 	table.clear(haloRings)
