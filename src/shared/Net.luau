@@ -18,6 +18,15 @@ export type RemoteName =
 	| "AltitudeSnapshot"
 	| "PlayJuiceEvent"
 	| "ToastNotification"
+	| "ShowInstantSavePrompt"
+	| "UseInstantSaveToken"
+	| "RequestBuyProduct"
+	| "RequestBuyPass"
+	| "ServerBoostUpdated"
+	| "ProfileSync"
+	| "ToggleCoil"
+	| "RestartClimb"
+	| "OfferStarterPack"
 
 local REMOTE_NAMES: { RemoteName } = {
 	"RequestTether",
@@ -32,6 +41,15 @@ local REMOTE_NAMES: { RemoteName } = {
 	"AltitudeSnapshot",
 	"PlayJuiceEvent",
 	"ToastNotification",
+	"ShowInstantSavePrompt",
+	"UseInstantSaveToken",
+	"RequestBuyProduct",
+	"RequestBuyPass",
+	"ServerBoostUpdated",
+	"ProfileSync",
+	"ToggleCoil",
+	"RestartClimb",
+	"OfferStarterPack",
 }
 
 local Net = {}

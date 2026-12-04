@@ -1,10 +1,18 @@
 --!strict
 
-export type ObstacleKind = "StaticLedge" | "MovingPlatform" | "BouncePad" | "SpinningBeam" | "DisappearingTile"
+export type ObstacleKind =
+	"StaticLedge"
+	| "MovingPlatform"
+	| "BouncePad"
+	| "SpinningBeam"
+	| "DisappearingTile"
+	| "PendulumHazard"
+	| "WindZone"
+	| "IceLedge"
+	| "DuoSwitchBridge"
 
 export type ObstacleDef = {
 	Kind: ObstacleKind,
-	-- Offset relative to stage anchor (or absolute spiral offset)
 	Position: Vector3,
 	Size: Vector3,
 	RotationY: number?,
@@ -19,6 +27,12 @@ export type ObstacleDef = {
 	-- DisappearingTile
 	FadeDelay: number?,
 	RespawnDelay: number?,
+	-- PendulumHazard
+	SwingAngleDeg: number?,
+	SwingPeriod: number?,
+	ArmLength: number?,
+	-- WindZone
+	WindForce: Vector3?,
 	-- Visual override
 	IsAccent: boolean?,
 }
@@ -29,6 +43,7 @@ export type StageDef = {
 	Title: string,
 	CheckpointPosition: Vector3,
 	CheckpointSize: Vector3,
+	IsSummit: boolean?,
 	Obstacles: { ObstacleDef },
 }
 

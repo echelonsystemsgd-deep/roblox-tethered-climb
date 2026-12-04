@@ -11,8 +11,9 @@ local AltitudeLightingController = require(Controllers.AltitudeLightingControlle
 local TetherUiController = require(Controllers.TetherUiController)
 local MobileControlsController = require(Controllers.MobileControlsController)
 local SoundAndJuiceController = require(Controllers.SoundAndJuiceController)
+local MonetizationUiController = require(Controllers.MonetizationUiController)
 
--- Deterministic Phase 1 Client Bootstrap: Net -> Init() -> Start()
+-- Deterministic Phase 2 Client Bootstrap: Net -> Init() -> Start()
 Net.Init()
 
 HudController.Init()
@@ -20,11 +21,13 @@ AltitudeLightingController.Init()
 TetherUiController.Init()
 MobileControlsController.Init()
 SoundAndJuiceController.Init()
+MonetizationUiController.Init()
 
 HudController.Start()
 AltitudeLightingController.Start()
 TetherUiController.Start()
 MobileControlsController.Start()
 SoundAndJuiceController.Start()
+MonetizationUiController.Start()
 
-print("[TETHERED] Client Phase 1 initialized cleanly.")
+print("[TETHERED] Client Phase 2 initialized cleanly.")

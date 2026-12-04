@@ -1,0 +1,128 @@
+--!strict
+
+export type DevProductInfo = {
+	Key: string,
+	ProductId: number, -- Replace 0 with real Creator Hub Developer Product ID before live launch
+	DisplayName: string,
+	PriceRobux: number,
+	Description: string,
+}
+
+export type GamePassInfo = {
+	Key: string,
+	PassId: number, -- Replace 0 with real Creator Hub Game Pass ID before live launch
+	DisplayName: string,
+	PriceRobux: number,
+	Description: string,
+}
+
+local Products = {
+	DevProducts = {
+		INSTANT_SAVE = {
+			Key = "INSTANT_SAVE",
+			ProductId = 0,
+			DisplayName = "Instant Save / Rewind",
+			PriceRobux = 39,
+			Description = "Rewind instantly to your last verified safe ledge with 1.5s protection.",
+		},
+		DUO_RESCUE = {
+			Key = "DUO_RESCUE",
+			ProductId = 0,
+			DisplayName = "Duo Rescue — Save Both",
+			PriceRobux = 59,
+			Description = "Rewind BOTH you and your tethered partner back to safety with a heroic server toast.",
+		},
+		SKIP_STAGE = {
+			Key = "SKIP_STAGE",
+			ProductId = 0,
+			DisplayName = "Skip Stage",
+			PriceRobux = 49,
+			Description = "Advance immediately to the next stage checkpoint (disabled on Stage 50).",
+		},
+		SAVE_TOKEN_PACK_3 = {
+			Key = "SAVE_TOKEN_PACK_3",
+			ProductId = 0,
+			DisplayName = "3x Instant Save Pack",
+			PriceRobux = 99,
+			Description = "Stockpile 3 Instant Save tokens for high-altitude emergencies.",
+		},
+		SERVER_LOW_GRAVITY = {
+			Key = "SERVER_LOW_GRAVITY",
+			ProductId = 0,
+			DisplayName = "Server Low Gravity (3m)",
+			PriceRobux = 99,
+			Description = "Lower gravity for the entire server for 3 minutes with your name in lights.",
+		},
+		SERVER_DOUBLE_COINS = {
+			Key = "SERVER_DOUBLE_COINS",
+			ProductId = 0,
+			DisplayName = "Server 2x Coins (10m)",
+			PriceRobux = 129,
+			Description = "Double all Coin drops for everyone in the server for 10 minutes.",
+		},
+		STARTER_PACK = {
+			Key = "STARTER_PACK",
+			ProductId = 0,
+			DisplayName = "Starter Climb Pack",
+			PriceRobux = 79,
+			Description = "One-time bundle: Jump Coil boost + 1 Free Instant Save Token + Champagne Gold Trail.",
+		},
+		MYTHIC_TETHER_BUNDLE = {
+			Key = "MYTHIC_TETHER_BUNDLE",
+			ProductId = 0,
+			DisplayName = "Mythic Tether Bundle",
+			PriceRobux = 499,
+			Description = "Exclusive Lightning & Molten Gold Rope Skins + Void Aura + 5 Instant Save Tokens.",
+		},
+	} :: { [string]: DevProductInfo },
+
+	GamePasses = {
+		GRAVITY_COIL = {
+			Key = "GRAVITY_COIL",
+			PassId = 0,
+			DisplayName = "Gravity & Speed Coil",
+			PriceRobux = 199,
+			Description = "Toggleable mobility coil (auto-disabled in Pure Skill speedrun mode).",
+		},
+		CHECKPOINT_LOCK = {
+			Key = "CHECKPOINT_LOCK",
+			PassId = 0,
+			DisplayName = "Persistent Checkpoint Lock",
+			PriceRobux = 249,
+			Description = "Saves your highest stage across sessions (optional Restart from 0m anytime).",
+		},
+		VIP_CROWN = {
+			Key = "VIP_CROWN",
+			PassId = 0,
+			DisplayName = "VIP Crown & 2x Coins",
+			PriceRobux = 349,
+			Description = "Floating Champagne Gold VIP Crown, Amethyst-Gold Aura, and permanent 2x Coins.",
+		},
+	} :: { [string]: GamePassInfo },
+}
+
+function Products.GetDevProductById(productId: number): DevProductInfo?
+	if productId <= 0 then
+		return nil
+	end
+	for _, info in pairs(Products.DevProducts) do
+		if info.ProductId == productId then
+			return info
+		end
+	end
+	return nil
+end
+
+function Products.GetGamePassById(passId: number): GamePassInfo?
+	if passId <= 0 then
+		return nil
+	end
+	for _, info in pairs(Products.GamePasses) do
+		if info.PassId == passId then
+			return info
+		end
+	end
+	return nil
+end
+
+return Products

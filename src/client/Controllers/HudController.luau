@@ -197,7 +197,7 @@ local function buildHud()
 	stg.Font = Enum.Font.GothamBold
 	stg.TextColor3 = GameConfig.Colors.SoftAmethyst
 	stg.TextSize = 15
-	stg.Text = "STAGE 0 / 15"
+	stg.Text = "STAGE 0 / 50"
 	stg.Parent = bar
 	stageLabel = stg
 
@@ -313,6 +313,8 @@ local function buildHud()
 end
 
 function HudController.Init()
+	-- Weighty, precise right-click camera orbit sensitivity for narrow platforming
+	UserInputService.MouseDeltaSensitivity = 0.55
 	buildHud()
 end
 
@@ -322,12 +324,16 @@ function HudController.Start()
 		Coins: number,
 		HighestMeters: number,
 		TotalStages: number,
+		CoinMultiplier: number?,
 	})
 		if stageLabel then
 			stageLabel.Text = `STAGE {data.Stage} / {data.TotalStages}`
 		end
 		if coinsLabel then
-			coinsLabel.Text = `{data.Coins} COINS`
+			local multText = if data.CoinMultiplier and data.CoinMultiplier > 1
+				then ` ({string.format("%.2g", data.CoinMultiplier)}x)`
+				else ""
+			coinsLabel.Text = `{data.Coins} COINS{multText}`
 		end
 	end)
 

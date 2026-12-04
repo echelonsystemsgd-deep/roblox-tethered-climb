@@ -12,6 +12,13 @@ local Trove = require(Shared.Trove)
 local StageTypes = require(Shared.Stages.StageTypes)
 local Zone1 = require(Shared.Stages.Zone1)
 local Zone2 = require(Shared.Stages.Zone2)
+local Zone3 = require(Shared.Stages.Zone3)
+local Zone4 = require(Shared.Stages.Zone4)
+local Zone5 = require(Shared.Stages.Zone5)
+
+local Services = script.Parent
+local DataService = require(Services.DataService)
+local AnalyticsService = require(Services.AnalyticsService)
 
 type StageDef = StageTypes.StageDef
 type ObstacleDef = StageTypes.ObstacleDef
@@ -23,6 +30,7 @@ export type PlayerTowerState = {
 	LastSafeCFrame: CFrame,
 	LastBounceTime: number,
 	FallNotified: boolean,
+	RunStartTime: number,
 }
 
 type MovingPlatformRuntime = {
@@ -38,6 +46,20 @@ type SpinningBeamRuntime = {
 	Speed: number,
 }
 
+type PendulumRuntime = {
+	Pivot: CFrame,
+	ArmLength: number,
+	SwingAngleRad: number,
+	Period: number,
+	Bob: BasePart,
+	Rod: BasePart,
+}
+
+type WindZoneRuntime = {
+	Part: BasePart,
+	Force: Vector3,
+}
+
 local TowerService = {}
 
 local towerFolder: Folder? = nil
@@ -48,7 +70,13 @@ local playerTroves: { [Player]: Trove.Trove } = {}
 
 local movingPlatforms: { MovingPlatformRuntime } = {}
 local spinningBeams: { SpinningBeamRuntime } = {}
+local pendulums: { PendulumRuntime } = {}
+local windZones: { WindZoneRuntime } = {}
+
 local coinMultiplierProvider: ((Player) -> number)? = nil
+local checkpointLockProvider: ((Player) -> boolean)? = nil
+local midFallCallback: ((Player, number) -> ())? = nil
+local tetherCheckProvider: ((Player) -> boolean)? = nil
 
 local function applyTrim(parent: BasePart, trimColor: Color3)
 	local trim = Instance.new("Part")
@@ -97,7 +125,6 @@ local function buildObsidianBase(root: Folder)
 
 	local baseY = GameConfig.Tower.BaseY
 
-	-- Main Obsidian Courtyard Deck
 	local deck = createArchitecturalPart(
 		"ObsidianDeck",
 		Vector3.new(92, 4, 92),
@@ -109,15 +136,14 @@ local function buildObsidianBase(root: Folder)
 	deck:SetAttribute("SafeLedge", true)
 	applyTrim(deck, GameConfig.Colors.ChampagneGold)
 
-	-- Warm architectural uplift light at the base courtyard
 	local baseLight = Instance.new("PointLight")
 	baseLight.Color = GameConfig.Colors.SoftAmethyst
 	baseLight.Brightness = 2.2
 	baseLight.Range = 60
 	baseLight.Parent = deck
 
-	-- Central Sky Beacon Spire (draws the player's eye straight up the 500m tower)
-	local spireHeight = 560
+	-- Full 500m Central Sky Beacon Spire (1,780 studs tall!)
+	local spireHeight = 1780
 	local spire = createArchitecturalPart(
 		"CentralSpire",
 		Vector3.new(10, spireHeight, 10),
@@ -128,7 +154,6 @@ local function buildObsidianBase(root: Folder)
 	)
 	spire.CanCollide = true
 
-	-- Glowing Amethyst Energy Core inside Spire
 	local core = createArchitecturalPart(
 		"SpireEnergyCore",
 		Vector3.new(2.2, spireHeight + 40, 2.2),
@@ -139,31 +164,24 @@ local function buildObsidianBase(root: Folder)
 	)
 	core.CanCollide = false
 
-	-- Architectural Ring Accents every 70 studs up the Central Spire
-	for y = 35, 525, 70 do
+	-- Architectural Champagne Gold Ring Accents every 105 studs (30m) up to 500m
+	for y = 35, 1740, 105 do
 		local ring = createArchitecturalPart(
 			`SpireRing_{y}`,
-			Vector3.new(14, 1.2, 14),
+			Vector3.new(14, 1.4, 14),
 			CFrame.new(0, baseY + y, 0),
 			GameConfig.Colors.ChampagneGold,
 			Enum.Material.Neon,
 			baseFolder
 		)
 		ring.CanCollide = false
-		local ringLight = Instance.new("PointLight")
-		ringLight.Color = GameConfig.Colors.ChampagneGold
-		ringLight.Brightness = 1.6
-		ringLight.Range = 48
-		ringLight.Parent = ring
 	end
 
-	-- Remove default Baseplate if present so the abyss below feels dramatic
 	local existingBaseplate = Workspace:FindFirstChild("Baseplate")
 	if existingBaseplate and existingBaseplate:IsA("BasePart") then
 		existingBaseplate:Destroy()
 	end
 
-	-- Remove default SpawnLocation and place ours facing Stage 1's first jump & the Spire
 	for _, child in ipairs(Workspace:GetChildren()) do
 		if child:IsA("SpawnLocation") then
 			child:Destroy()
@@ -205,6 +223,12 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			createArchitecturalPart("StaticLedge", def.Size, cf, zoneTheme.PrimaryColor, Enum.Material.Slate, parent)
 		part:SetAttribute("SafeLedge", true)
 		applyTrim(part, zoneTheme.TrimColor)
+	elseif def.Kind == "IceLedge" then
+		local part =
+			createArchitecturalPart("IceLedge", def.Size, cf, Color3.fromRGB(148, 188, 245), Enum.Material.Ice, parent)
+		part.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.04, 0.1, 100, 1)
+		part:SetAttribute("SafeLedge", true)
+		applyTrim(part, GameConfig.Colors.SoftAmethyst)
 	elseif def.Kind == "MovingPlatform" then
 		local part = createArchitecturalPart(
 			"MovingPlatform",
@@ -343,6 +367,147 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 				end)
 			end)
 		end)
+	elseif def.Kind == "PendulumHazard" then
+		local armLength = def.ArmLength or 12
+		local rod = createArchitecturalPart(
+			"PendulumRod",
+			Vector3.new(0.45, armLength, 0.45),
+			cf * CFrame.new(0, -armLength * 0.5, 0),
+			GameConfig.Colors.ChampagneGold,
+			Enum.Material.Metal,
+			parent
+		)
+		rod.CanCollide = false
+
+		local bob = createArchitecturalPart(
+			"PendulumBob",
+			def.Size,
+			cf * CFrame.new(0, -armLength, 0),
+			GameConfig.Colors.DangerRed,
+			Enum.Material.Neon,
+			parent
+		)
+		bob.Shape = Enum.PartType.Ball
+
+		table.insert(pendulums, {
+			Pivot = cf,
+			ArmLength = armLength,
+			SwingAngleRad = math.rad(def.SwingAngleDeg or 42),
+			Period = def.SwingPeriod or 2.5,
+			Bob = bob,
+			Rod = rod,
+		})
+
+		local hitDebounce: { [Player]: number } = {}
+		bob.Touched:Connect(function(hit: BasePart)
+			local character = hit.Parent
+			if not character then
+				return
+			end
+			local player = Players:GetPlayerFromCharacter(character)
+			if not player then
+				return
+			end
+			local now = os.clock()
+			if hitDebounce[player] and (now - hitDebounce[player]) < 0.6 then
+				return
+			end
+			local root = character:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				hitDebounce[player] = now
+				local dir = (root.Position - bob.Position)
+				local flat = Vector3.new(dir.X, 0, dir.Z)
+				if flat.Magnitude < 0.1 then
+					flat = Vector3.new(1, 0, 0)
+				end
+				root.AssemblyLinearVelocity = flat.Unit * 48 + Vector3.new(0, 20, 0)
+				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position)
+			end
+		end)
+	elseif def.Kind == "WindZone" then
+		local zone = createArchitecturalPart(
+			"WindZone",
+			def.Size,
+			cf,
+			Color3.fromRGB(144, 196, 255),
+			Enum.Material.SmoothPlastic,
+			parent
+		)
+		zone.CanCollide = false
+		zone.Transparency = 0.88
+
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Color = ColorSequence.new(Color3.fromRGB(185, 220, 255))
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Size = NumberSequence.new(0.25)
+		emitter.Lifetime = NumberRange.new(0.45, 0.8)
+		emitter.Rate = 24
+		emitter.Speed = NumberRange.new(16, 26)
+		emitter.Parent = zone
+
+		table.insert(windZones, {
+			Part = zone,
+			Force = def.WindForce or Vector3.new(25, 0, 0),
+		})
+	elseif def.Kind == "DuoSwitchBridge" then
+		-- Base platform with two Duo pads + automatic Solo bypass pad so solo players are never soft-locked
+		local basePad =
+			createArchitecturalPart("DuoBridgeDeck", def.Size, cf, zoneTheme.PrimaryColor, Enum.Material.Slate, parent)
+		basePad:SetAttribute("SafeLedge", true)
+		applyTrim(basePad, GameConfig.Colors.ChampagneGold)
+
+		local switchPad = createArchitecturalPart(
+			"DuoSwitchPad",
+			Vector3.new(4, 0.4, 4),
+			cf * CFrame.new(0, def.Size.Y * 0.5 + 0.2, 0),
+			GameConfig.Colors.SoftAmethyst,
+			Enum.Material.Neon,
+			parent
+		)
+		switchPad.CanCollide = false
+
+		local bridge = createArchitecturalPart(
+			"EnergyBridge",
+			Vector3.new(5, 0.6, 12),
+			cf * CFrame.new(0, 0.2, 10),
+			GameConfig.Colors.ChampagneGold,
+			Enum.Material.Neon,
+			parent
+		)
+		bridge.Transparency = 0.78
+		bridge.CanCollide = false
+
+		local bridgeActive = false
+		switchPad.Touched:Connect(function(hit: BasePart)
+			if bridgeActive then
+				return
+			end
+			local character = hit.Parent
+			if not character then
+				return
+			end
+			local player = Players:GetPlayerFromCharacter(character)
+			if not player then
+				return
+			end
+			bridgeActive = true
+			local isSolo = tetherCheckProvider == nil or not tetherCheckProvider(player)
+			switchPad.Color = GameConfig.Colors.SuccessMint
+			bridge.Transparency = 0.12
+			bridge.CanCollide = true
+			-- Solo bypass stays open slightly longer (6s) for fair solo climbing
+			task.delay(if isSolo then 6.0 else 4.5, function()
+				if bridge.Parent then
+					bridge.Transparency = 0.78
+					bridge.CanCollide = false
+					switchPad.Color = GameConfig.Colors.SoftAmethyst
+					bridgeActive = false
+				end
+			end)
+		end)
 	end
 end
 
@@ -353,7 +518,7 @@ local function buildStageCheckpoint(stage: StageDef, parent: Instance)
 		`Checkpoint_{stage.StageNumber}`,
 		stage.CheckpointSize,
 		cf,
-		GameConfig.Colors.MidnightPurple,
+		if stage.IsSummit then Color3.fromRGB(58, 42, 78) else GameConfig.Colors.MidnightPurple,
 		Enum.Material.Slate,
 		parent
 	)
@@ -361,23 +526,54 @@ local function buildStageCheckpoint(stage: StageDef, parent: Instance)
 	pad:SetAttribute("CheckpointStage", stage.StageNumber)
 	applyTrim(pad, zoneTheme.TrimColor)
 
-	-- Floating architectural stage marker
+	if stage.IsSummit then
+		-- 500m Champagne Gold Summit Crown Pedestal!
+		local pedestal = createArchitecturalPart(
+			"SummitCrownPedestal",
+			Vector3.new(8, 5, 8),
+			cf * CFrame.new(0, 4, 0),
+			GameConfig.Colors.Obsidian,
+			Enum.Material.Slate,
+			parent
+		)
+		applyTrim(pedestal, GameConfig.Colors.ChampagneGold)
+
+		local crown = createArchitecturalPart(
+			"SummitCrown",
+			Vector3.new(4, 1.4, 4),
+			cf * CFrame.new(0, 8.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			GameConfig.Colors.ChampagneGold,
+			Enum.Material.Neon,
+			parent
+		)
+		crown.Shape = Enum.PartType.Cylinder
+		crown.CanCollide = false
+
+		local summitLight = Instance.new("PointLight")
+		summitLight.Color = GameConfig.Colors.ChampagneGold
+		summitLight.Brightness = 4
+		summitLight.Range = 60
+		summitLight.Parent = crown
+	end
+
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "StageSign"
-	billboard.Size = UDim2.fromOffset(160, 44)
-	billboard.StudsOffset = Vector3.new(0, 6.5, 0)
+	billboard.Size = if stage.IsSummit then UDim2.fromOffset(260, 56) else UDim2.fromOffset(160, 44)
+	billboard.StudsOffset = if stage.IsSummit then Vector3.new(0, 12, 0) else Vector3.new(0, 6.5, 0)
 	billboard.AlwaysOnTop = false
-	billboard.MaxDistance = 120
+	billboard.MaxDistance = 140
 	billboard.Parent = pad
 
 	local label = Instance.new("TextLabel")
 	label.BackgroundColor3 = GameConfig.Colors.Obsidian
-	label.BackgroundTransparency = 0.2
+	label.BackgroundTransparency = 0.16
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBold
 	label.TextColor3 = GameConfig.Colors.ChampagneGold
 	label.TextScaled = true
-	label.Text = `STAGE {stage.StageNumber}  ·  {stage.StageNumber * 10}m`
+	label.Text = if stage.IsSummit
+		then "500m CHAMPAGNE SUMMIT"
+		else `STAGE {stage.StageNumber}  ·  {stage.StageNumber * 10}m`
 	label.Parent = billboard
 
 	local corner = Instance.new("UICorner")
@@ -386,7 +582,7 @@ local function buildStageCheckpoint(stage: StageDef, parent: Instance)
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = GameConfig.Colors.ChampagneGold
-	stroke.Transparency = 0.45
+	stroke.Transparency = 0.4
 	stroke.Thickness = 1
 	stroke.Parent = label
 
@@ -435,11 +631,13 @@ local function sendProgress(player: Player)
 	if not state then
 		return
 	end
+	local mult = if coinMultiplierProvider then coinMultiplierProvider(player) else 1
 	Net.GetEvent("PlayerProgressUpdated"):FireClient(player, {
 		Stage = state.Stage,
 		Coins = state.Coins,
 		HighestMeters = math.floor(state.HighestMeters),
 		TotalStages = #stages,
+		CoinMultiplier = mult,
 	})
 end
 
@@ -447,8 +645,29 @@ function TowerService.SetCoinMultiplierProvider(fn: (Player) -> number)
 	coinMultiplierProvider = fn
 end
 
+function TowerService.SetCheckpointLockProvider(fn: (Player) -> boolean)
+	checkpointLockProvider = fn
+end
+
+function TowerService.SetMidFallCallback(fn: (Player, number) -> ())
+	midFallCallback = fn
+end
+
+function TowerService.SetTetherCheckProvider(fn: (Player) -> boolean)
+	tetherCheckProvider = fn
+end
+
 function TowerService.GetPlayerState(player: Player): PlayerTowerState?
 	return playerStates[player]
+end
+
+function TowerService.GetCurrentStage(player: Player): number
+	local state = playerStates[player]
+	return if state then state.Stage else 0
+end
+
+function TowerService.GetMaxStage(): number
+	return #stages
 end
 
 function TowerService.GetLastSafeCFrame(player: Player): CFrame
@@ -459,8 +678,70 @@ function TowerService.GetLastSafeCFrame(player: Player): CFrame
 	return checkpointCFrames[0]
 end
 
-function TowerService.GetCheckpointCFrame(stageNumber: number): CFrame
-	return checkpointCFrames[stageNumber] or checkpointCFrames[0]
+function TowerService.IsPlayerFalling(player: Player): boolean
+	local state = playerStates[player]
+	return state ~= nil and state.FallNotified == true
+end
+
+function TowerService.RewindPlayerToSafe(player: Player): boolean
+	local state = playerStates[player]
+	local character = player.Character
+	if not (state and character) then
+		return false
+	end
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return false
+	end
+
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.CFrame = state.LastSafeCFrame * CFrame.new(0, 2, 0)
+	state.FallNotified = false
+
+	-- 1.5s protection forcefield on rewind
+	local ff = Instance.new("ForceField")
+	ff.Visible = false
+	ff.Parent = character
+	task.delay(1.5, function()
+		if ff.Parent then
+			ff:Destroy()
+		end
+	end)
+
+	Net.GetEvent("PlayJuiceEvent"):FireClient(player, "Checkpoint", state.Stage, 0, "Rewound!")
+	return true
+end
+
+function TowerService.ForceAdvanceStage(player: Player): boolean
+	local state = playerStates[player]
+	if not state or state.Stage >= #stages - 1 then
+		return false
+	end
+	local nextStage = state.Stage + 1
+	local cf = checkpointCFrames[nextStage]
+	if not cf then
+		return false
+	end
+
+	state.Stage = nextStage
+	state.LastSafeCFrame = cf
+	state.FallNotified = false
+
+	local profile = DataService.GetProfile(player)
+	if profile and nextStage > profile.HighestStage then
+		profile.HighestStage = nextStage
+		DataService.SyncToClient(player)
+	end
+
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root and root:IsA("BasePart") then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = cf
+	end
+
+	sendProgress(player)
+	return true
 end
 
 function TowerService.TryReachStage(player: Player, targetStage: number, title: string)
@@ -468,7 +749,6 @@ function TowerService.TryReachStage(player: Player, targetStage: number, title: 
 	if not state then
 		return
 	end
-	-- Sequential progression integrity: only unlock next stage
 	if targetStage ~= state.Stage + 1 then
 		return
 	end
@@ -477,9 +757,47 @@ function TowerService.TryReachStage(player: Player, targetStage: number, title: 
 	state.LastSafeCFrame = checkpointCFrames[targetStage] or state.LastSafeCFrame
 
 	local baseReward = GameConfig.Economy.CheckpointBaseCoins + (targetStage * GameConfig.Economy.StageCoinScale)
+	if targetStage == #stages then
+		baseReward += 500 -- Summit Clear Bonus!
+	end
+
 	local mult = if coinMultiplierProvider then coinMultiplierProvider(player) else 1
 	local earned = math.floor(baseReward * mult)
 	state.Coins += earned
+
+	local profile = DataService.GetProfile(player)
+	if profile then
+		profile.Coins = state.Coins
+		if targetStage > profile.HighestStage then
+			profile.HighestStage = targetStage
+		end
+		if targetStage == #stages then
+			profile.Summits += 1
+			local runDuration = math.floor((os.clock() - state.RunStartTime) * 10) / 10
+			if profile.BestSummitSeconds == nil or runDuration < profile.BestSummitSeconds then
+				profile.BestSummitSeconds = runDuration
+			end
+			AnalyticsService.LogFunnelStep(player, "SummitReached")
+			Net.GetEvent("ToastNotification")
+				:FireAllClients(`@{player.DisplayName} CONQUERED THE 500m SUMMIT in {runDuration}s!`, "Success")
+		end
+		DataService.SyncToClient(player)
+	end
+
+	AnalyticsService.LogCoinFlow(
+		player,
+		true,
+		earned,
+		state.Coins,
+		Enum.AnalyticsEconomyTransactionType.Gameplay,
+		`Stage_{targetStage}`
+	)
+
+	if targetStage == 1 then
+		AnalyticsService.LogFunnelStep(player, "Stage1Reached")
+	elseif targetStage == 10 then
+		AnalyticsService.LogFunnelStep(player, "Stage10Reached")
+	end
 
 	sendProgress(player)
 	Net.GetEvent("PlayJuiceEvent"):FireClient(player, "Checkpoint", targetStage, earned, title)
@@ -487,9 +805,17 @@ end
 
 local function setupCharacter(player: Player, character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
-	if not root or not root:IsA("BasePart") then
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not (root and root:IsA("BasePart")) then
 		return
 	end
+	if humanoid and humanoid:IsA("Humanoid") then
+		-- Snappy, controlled platforming feel (not twitchy)
+		humanoid.WalkSpeed = 15
+		humanoid.UseJumpPower = true
+		humanoid.JumpPower = 52
+	end
+
 	local state = playerStates[player]
 	if not state then
 		return
@@ -512,10 +838,37 @@ local function onPlayerAdded(player: Player)
 		Stage = 0,
 		Coins = 0,
 		HighestMeters = 0,
-		LastSafeCFrame = checkpointCFrames[0] or CFrame.new(34, GameConfig.Tower.BaseY + 4, -14),
+		LastSafeCFrame = checkpointCFrames[0] or CFrame.new(34, GameConfig.Tower.BaseY + 4, -12),
 		LastBounceTime = 0,
 		FallNotified = false,
+		RunStartTime = os.clock(),
 	}
+
+	-- Hydrate persisted Coins and optional Checkpoint Lock stage once DataService finishes loading
+	task.spawn(function()
+		local deadline = os.clock() + 10
+		while not DataService.IsLoaded(player) and player.Parent and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		local profile = DataService.GetProfile(player)
+		local state = playerStates[player]
+		if profile and state then
+			state.Coins = profile.Coins
+			if checkpointLockProvider and checkpointLockProvider(player) and profile.HighestStage > 0 then
+				state.Stage = math.min(profile.HighestStage, #stages)
+				local lockedCF = checkpointCFrames[state.Stage]
+				if lockedCF then
+					state.LastSafeCFrame = lockedCF
+					local character = player.Character
+					local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+					if root and root:IsA("BasePart") then
+						root.CFrame = lockedCF
+					end
+				end
+			end
+			sendProgress(player)
+		end
+	end)
 
 	trove:Connect(player.CharacterAdded, function(character: Model)
 		setupCharacter(player, character)
@@ -542,13 +895,34 @@ end
 
 function TowerService.Init()
 	table.clear(stages)
-	for _, stage in ipairs(Zone1) do
-		table.insert(stages, stage)
-	end
-	for _, stage in ipairs(Zone2) do
-		table.insert(stages, stage)
+	for _, list in ipairs({ Zone1, Zone2, Zone3, Zone4, Zone5 }) do
+		for _, stage in ipairs(list) do
+			table.insert(stages, stage)
+		end
 	end
 	buildTower()
+
+	Net.GetEvent("RestartClimb").OnServerEvent:Connect(function(player: Player)
+		if not Net.CheckRateLimit(player, "RestartClimb", 2.0) then
+			return
+		end
+		local state = playerStates[player]
+		if not state then
+			return
+		end
+		state.Stage = 0
+		state.RunStartTime = os.clock()
+		state.LastSafeCFrame = checkpointCFrames[0]
+		state.FallNotified = false
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = checkpointCFrames[0]
+		end
+		sendProgress(player)
+		Net.GetEvent("ToastNotification"):FireClient(player, "Climb reset to 0m — Speedrun Timer started!", "Info")
+	end)
 end
 
 function TowerService.Start()
@@ -565,7 +939,7 @@ function TowerService.Start()
 		elapsed += dt
 		snapshotAccum += dt
 
-		-- Animate moving platforms with velocity transfer for smooth player riding
+		-- Animate moving platforms
 		for _, mp in ipairs(movingPlatforms) do
 			if mp.Part.Parent then
 				local prevPos = mp.Part.Position
@@ -585,7 +959,17 @@ function TowerService.Start()
 			end
 		end
 
-		-- Track safe ledges, high-altitude falls, and void respawns
+		-- Animate swinging pendulum hazards
+		for _, pend in ipairs(pendulums) do
+			if pend.Bob.Parent and pend.Rod.Parent then
+				local angle = math.sin((elapsed / pend.Period) * math.pi * 2) * pend.SwingAngleRad
+				local swingCF = pend.Pivot * CFrame.Angles(0, 0, angle)
+				pend.Rod.CFrame = swingCF * CFrame.new(0, -pend.ArmLength * 0.5, 0)
+				pend.Bob.CFrame = swingCF * CFrame.new(0, -pend.ArmLength, 0)
+			end
+		end
+
+		-- Track safe ledges, lateral wind gusts, mid-fall Instant Save trigger, and void respawn
 		for player, state in pairs(playerStates) do
 			local character = player.Character
 			if not character then
@@ -597,12 +981,20 @@ function TowerService.Start()
 				continue
 			end
 
+			-- Apply lateral wind forces when inside a WindZone
+			for _, wz in ipairs(windZones) do
+				local rel = wz.Part.CFrame:PointToObjectSpace(root.Position)
+				local half = wz.Part.Size * 0.5
+				if math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z then
+					root.AssemblyLinearVelocity += wz.Force * dt
+				end
+			end
+
 			local meters = GameConfig.StudsToMeters(root.Position.Y)
 			if meters > state.HighestMeters then
 				state.HighestMeters = meters
 			end
 
-			-- Record verified safe ledge when grounded and settled
 			if humanoid.FloorMaterial ~= Enum.Material.Air and math.abs(root.AssemblyLinearVelocity.Y) < 2 then
 				local rayParams = RaycastParams.new()
 				rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -620,9 +1012,11 @@ function TowerService.Start()
 			then
 				state.FallNotified = true
 				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "BigFall", meters)
+				if midFallCallback then
+					midFallCallback(player, meters)
+				end
 			end
 
-			-- Void safety respawn to current checkpoint
 			if root.Position.Y < GameConfig.Tower.VoidRespawnY then
 				local respawnCF = checkpointCFrames[state.Stage] or checkpointCFrames[0]
 				root.AssemblyLinearVelocity = Vector3.zero
@@ -632,7 +1026,6 @@ function TowerService.Start()
 			end
 		end
 
-		-- Broadcast live Altitude Rail snapshot at ~10 Hz
 		if snapshotAccum >= 0.1 then
 			snapshotAccum = 0
 			local snapshot: { [string]: number } = {}

@@ -6,8 +6,7 @@ local GameConfig = require(script.Parent.Parent.Config.GameConfig)
 type StageDef = StageTypes.StageDef
 type ObstacleDef = StageTypes.ObstacleDef
 
--- Phase 1 Vertical Slice: Stages 11-15 (Zone 2: Amethyst Spires, 100m -> 150m)
--- Escalates with faster moving platforms, bounce chains, and rotating amethyst sweepers.
+-- Zone 2: Amethyst Spires (Stages 11-20, 100m -> 200m)
 local RADIUS = 32
 local BASE_Y = GameConfig.Tower.BaseY
 local STUDS_PER_STAGE = 35
@@ -28,9 +27,14 @@ local function buildStage(stageNum: number): StageDef
 	local titles = {
 		[11] = "Amethyst Threshold",
 		[12] = "Shatter Bridge",
-		[13] = "Pendulum Gallery",
+		[13] = "Spire Sweepers",
 		[14] = "Skyward Bounce",
-		[15] = "Spire Overlook",
+		[15] = "Crystal Ascent",
+		[16] = "Twin Sliders",
+		[17] = "Quartz Vault",
+		[18] = "Amethyst Arch",
+		[19] = "Shatter Spire",
+		[20] = "Spire Overlook",
 	}
 
 	local steps = 5
@@ -47,7 +51,7 @@ local function buildStage(stageNum: number): StageDef
 				Size = Vector3.new(8.5, 1.8, 8.5),
 				RotationY = -angle,
 				MoveOffset = Vector3.new(9, 2.5, 0),
-				MovePeriod = 3.4,
+				MovePeriod = math.max(2.6, 3.6 - (stageNum - 11) * 0.08),
 				IsAccent = true,
 			})
 		elseif i == 3 then
@@ -80,7 +84,7 @@ local function buildStage(stageNum: number): StageDef
 				Kind = "SpinningBeam",
 				Position = spiralPos(angle, y + 6.0, radiusJitter),
 				Size = Vector3.new(13, 1.2, 1.2),
-				SpinSpeed = 1.65 + (stageNum - 11) * 0.15,
+				SpinSpeed = 1.65 + (stageNum - 11) * 0.1,
 				BeamLength = 13,
 				IsAccent = true,
 			})
@@ -105,7 +109,7 @@ local function buildStage(stageNum: number): StageDef
 end
 
 local Zone2: { StageDef } = {}
-for stageNum = 11, 15 do
+for stageNum = 11, 20 do
 	table.insert(Zone2, buildStage(stageNum))
 end
 

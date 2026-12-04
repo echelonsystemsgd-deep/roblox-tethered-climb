@@ -352,6 +352,22 @@ function TetherService.IsTethered(player: Player): boolean
 	return activePairs[player] ~= nil
 end
 
+function TetherService.IsFriendTethered(player: Player): boolean
+	local pair = activePairs[player]
+	return pair ~= nil and pair.IsFriendBonus == true
+end
+
+function TetherService.GetPartner(player: Player): Player?
+	local pair = activePairs[player]
+	if not pair then
+		return nil
+	end
+	if pair.PlayerA == player then
+		return pair.PlayerB
+	end
+	return pair.PlayerA
+end
+
 local function removeFromQuickPair(player: Player)
 	for i = #quickPairQueue, 1, -1 do
 		if quickPairQueue[i] == player then
