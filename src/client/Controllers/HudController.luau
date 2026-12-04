@@ -27,6 +27,8 @@ local coinsLabel: TextLabel? = nil
 local zoneLabel: TextLabel? = nil
 local timerLabel: TextLabel? = nil
 local railTrack: Frame? = nil
+local railFill: Frame? = nil
+local localPinBadge: TextLabel? = nil
 local toastContainer: Frame? = nil
 local topBar: Frame? = nil
 
@@ -83,6 +85,25 @@ local function getOrCreatePin(userIdStr: string): PinEntry?
 	img.ZIndex = pin.ZIndex
 	img.Parent = pin
 	addCorner(img, 99)
+
+	if isLocal then
+		local badge = Instance.new("TextLabel")
+		badge.Name = "LivePinMeters"
+		badge.AnchorPoint = Vector2.new(1, 0.5)
+		badge.Position = UDim2.new(0, -6, 0.5, 0)
+		badge.Size = UDim2.fromOffset(42, 18)
+		badge.BackgroundColor3 = GameConfig.Colors.Obsidian
+		badge.BackgroundTransparency = 0.12
+		badge.Font = Enum.Font.GothamBold
+		badge.TextColor3 = GameConfig.Colors.ChampagneGold
+		badge.TextSize = 10
+		badge.Text = "0m"
+		badge.ZIndex = 12
+		badge.Parent = pin
+		addCorner(badge, 4)
+		addStroke(badge, GameConfig.Colors.ChampagneGold, 0.3, 1)
+		localPinBadge = badge
+	end
 
 	local userIdNum = tonumber(userIdStr)
 	if userIdNum and userIdNum > 0 then
@@ -289,6 +310,19 @@ local function buildHud()
 	addCorner(track, 2)
 	railTrack = track
 
+	-- Glowing Champagne Gold altitude progress fill rising up to the local player's pin
+	local fill = Instance.new("Frame")
+	fill.Name = "LocalProgressFill"
+	fill.AnchorPoint = Vector2.new(0.5, 1)
+	fill.Position = UDim2.fromScale(0.5, 1)
+	fill.Size = UDim2.fromScale(1, 0)
+	fill.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	fill.BorderSizePixel = 0
+	fill.ZIndex = 3
+	fill.Parent = track
+	addCorner(fill, 2)
+	railFill = fill
+
 	-- Zone 100m tick marks
 	for m = 100, 400, 100 do
 		local tick = Instance.new("Frame")
@@ -406,17 +440,29 @@ function HudController.Start()
 			timerLabel.Text = string.format("%02d:%04.1f", mins, secs)
 		end
 
-		-- Update local altitude & zone readout smoothly
+		-- Update local altitude, zone readout, and local pin at 60 FPS
 		local character = localPlayer.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
 			local meters = GameConfig.StudsToMeters(root.Position.Y)
+			local rounded = math.floor(meters)
 			if altitudeLabel then
-				altitudeLabel.Text = `{math.floor(meters)}m`
+				altitudeLabel.Text = `{rounded}m`
 			end
 			if zoneLabel then
 				local zone = GameConfig.GetZoneForMeters(meters)
 				zoneLabel.Text = `ZONE {zone.Id} · {zone.Name}`
+			end
+			local localPin = getOrCreatePin(tostring(localPlayer.UserId))
+			if localPin then
+				localPin.TargetMeters = meters
+			end
+			if localPinBadge then
+				localPinBadge.Text = `{rounded}m`
+			end
+			if railFill then
+				local norm = math.clamp(meters / GameConfig.Tower.MaxMeters, 0, 1)
+				railFill.Size = UDim2.fromScale(1, norm)
 			end
 		end
 
