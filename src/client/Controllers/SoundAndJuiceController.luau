@@ -95,7 +95,43 @@ local function attachCharacterJuice(character: Model)
 	end)
 end
 
-function SoundAndJuiceController.Init() end
+function SoundAndJuiceController.Init()
+	-- Cerbo-inspired drifting cosmic amethyst/gold particle field around the camera
+	local fieldPart = Instance.new("Part")
+	fieldPart.Name = "CosmicAmbientField"
+	fieldPart.Anchored = true
+	fieldPart.CanCollide = false
+	fieldPart.Transparency = 1
+	fieldPart.Size = Vector3.new(90, 60, 90)
+	fieldPart.Parent = Workspace
+
+	local motes = Instance.new("ParticleEmitter")
+	motes.Color = ColorSequence.new(GameConfig.Colors.SoftAmethyst, GameConfig.Colors.ChampagneGold)
+	motes.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.5, 0.28),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	motes.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.3, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	motes.Lifetime = NumberRange.new(3.5, 6.0)
+	motes.Rate = 45
+	motes.Speed = NumberRange.new(1.5, 4.0)
+	motes.SpreadAngle = Vector2.new(180, 180)
+	motes.LightEmission = 1
+	motes.Parent = fieldPart
+
+	RunService.RenderStepped:Connect(function()
+		local char = localPlayer.Character
+		local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		if root and root:IsA("BasePart") then
+			fieldPart.CFrame = CFrame.new(root.Position + Vector3.new(0, 12, 0))
+		end
+	end)
+end
 
 function SoundAndJuiceController.Start()
 	localPlayer.CharacterAdded:Connect(attachCharacterJuice)

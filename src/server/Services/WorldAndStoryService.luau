@@ -233,15 +233,25 @@ local function spawnCourtyardNpc(
 		stroke.Parent = lbl
 	end
 
+	-- 100% reliable interaction: BOTH ProximityPrompt (RequiresLineOfSight = false) AND ClickDetector!
+	local promptHost = model:FindFirstChild("UpperTorso") or root
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = promptAction
 	prompt.ObjectText = roleTitle
 	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 16
+	prompt.RequiresLineOfSight = false
+	prompt.MaxActivationDistance = 22
 	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.Parent = root
+	prompt.Parent = promptHost
 
 	prompt.Triggered:Connect(function(player: Player)
+		Net.GetEvent(remoteName):FireClient(player)
+	end)
+
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = 36
+	click.Parent = model
+	click.MouseClick:Connect(function(player: Player)
 		Net.GetEvent(remoteName):FireClient(player)
 	end)
 

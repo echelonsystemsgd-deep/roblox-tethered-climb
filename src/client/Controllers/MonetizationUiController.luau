@@ -559,6 +559,30 @@ local function buildUi()
 			Badge = "MYTHIC BUNDLE",
 			Accent = GameConfig.Colors.ChampagneGold,
 		},
+		{
+			Kind = "Product",
+			Key = "COINS_500",
+			Badge = "COIN PACK",
+			Accent = GameConfig.Colors.ChampagneGold,
+		},
+		{
+			Kind = "Product",
+			Key = "COINS_1500",
+			Badge = "COIN PACK",
+			Accent = GameConfig.Colors.ChampagneGold,
+		},
+		{
+			Kind = "Product",
+			Key = "COINS_5000",
+			Badge = "POPULAR COIN VAULT",
+			Accent = GameConfig.Colors.ChampagneGold,
+		},
+		{
+			Kind = "Product",
+			Key = "COINS_15000",
+			Badge = "BEST VALUE HOARD",
+			Accent = GameConfig.Colors.ChampagneGold,
+		},
 	}
 
 	for _, entry in ipairs(cardDefs) do

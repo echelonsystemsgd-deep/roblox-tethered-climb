@@ -168,6 +168,10 @@ function ShopAndRetentionService.SetHooks(h: RetentionHooks)
 end
 
 function ShopAndRetentionService.RefreshPlayer(player: Player)
+	local profile = DataService.GetProfile(player)
+	if profile and hooks then
+		hooks.SyncCoinsToTower(player, profile.Coins)
+	end
 	if player.Character then
 		applyCharacterCosmetics(player, player.Character)
 	end

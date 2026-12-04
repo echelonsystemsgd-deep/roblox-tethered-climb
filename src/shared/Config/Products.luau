@@ -95,6 +95,34 @@ local Products = {
 			PriceRobux = 79,
 			Description = "Expand your Climbing Clan roster by +10 members to dominate the Weekly Clan Leaderboard.",
 		},
+		COINS_500 = {
+			Key = "COINS_500",
+			ProductId = 0,
+			DisplayName = "500 Coins Pouch",
+			PriceRobux = 49,
+			Description = "Instant +500 Coins to unlock Trails, Rope Skins, Emotes, and Climber Gear.",
+		},
+		COINS_1500 = {
+			Key = "COINS_1500",
+			ProductId = 0,
+			DisplayName = "1,500 Coins Chest",
+			PriceRobux = 129,
+			Description = "Instant +1,500 Coins — unlock Auras, Titles, and Lightning Rope Skin.",
+		},
+		COINS_5000 = {
+			Key = "COINS_5000",
+			ProductId = 0,
+			DisplayName = "5,000 Coins Vault",
+			PriceRobux = 349,
+			Description = "Instant +5,000 Coins — enough to found a Clan or deck out your full avatar!",
+		},
+		COINS_15000 = {
+			Key = "COINS_15000",
+			ProductId = 0,
+			DisplayName = "15,000 Sovereign Hoard",
+			PriceRobux = 799,
+			Description = "Massive +15,000 Coins hoard for every Mythic Skin, Gear tier, and Title.",
+		},
 	} :: { [string]: DevProductInfo },
 
 	GamePasses = {

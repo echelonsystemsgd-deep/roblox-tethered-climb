@@ -36,6 +36,8 @@ local playerPins: { [string]: PinEntry } = {}
 local partnerUserId: number? = nil
 local partnerLine: Frame? = nil
 local clipMode = false
+local shiftLockOn = false
+local crosshairDot: Frame? = nil
 local runStartClock = os.clock()
 
 local function addStroke(parent: GuiObject, color: Color3, transparency: number?, thickness: number?)
@@ -361,11 +363,24 @@ local function buildHud()
 	list.Padding = UDim.new(0, 6)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = toasts
+
+	-- Subtle Champagne Gold Center Crosshair when Built-In Shift Lock is active
+	local dot = Instance.new("Frame")
+	dot.Name = "ShiftLockCrosshair"
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(7, 7)
+	dot.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	dot.Visible = false
+	dot.Parent = gui
+	addCorner(dot, 99)
+	addStroke(dot, GameConfig.Colors.Obsidian, 0, 1)
+	crosshairDot = dot
 end
 
 function HudController.Init()
-	-- Weighty, precise right-click camera orbit sensitivity for narrow platforming
-	UserInputService.MouseDeltaSensitivity = 0.55
+	-- Silky-smooth right-click camera sensitivity (never twitchy or overly fast!)
+	UserInputService.MouseDeltaSensitivity = 0.25
 	buildHud()
 end
 
@@ -420,12 +435,21 @@ function HudController.Start()
 		end
 	end)
 
-	-- Clean Clip Mode toggle (H key for TikTok/Shorts creators)
+	-- Built-In Instant Shift Lock (Left Shift) + Clean Clip Mode (H)
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if processed then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.H and topBar then
+		if input.KeyCode == Enum.KeyCode.LeftShift then
+			shiftLockOn = not shiftLockOn
+			UserInputService.MouseBehavior = if shiftLockOn
+				then Enum.MouseBehavior.LockCenter
+				else Enum.MouseBehavior.Default
+			if crosshairDot then
+				crosshairDot.Visible = shiftLockOn
+			end
+			HudController.ShowToast(if shiftLockOn then "Shift Lock ON" else "Shift Lock OFF", "Info")
+		elseif input.KeyCode == Enum.KeyCode.H and topBar then
 			clipMode = not clipMode
 			topBar.Visible = not clipMode
 			HudController.ShowToast(if clipMode then "Clip Mode ON (Press H to restore)" else "Clip Mode OFF", "Info")
@@ -433,6 +457,22 @@ function HudController.Start()
 	end)
 
 	RunService.RenderStepped:Connect(function(dt: number)
+		-- Enforce smooth camera orbit speed & built-in Shift Lock orientation
+		UserInputService.MouseDeltaSensitivity = 0.25
+		local charNow = localPlayer.Character
+		local humNow = if charNow then charNow:FindFirstChildOfClass("Humanoid") else nil
+		local rootNow = if charNow then charNow:FindFirstChild("HumanoidRootPart") else nil
+		local cam = workspace.CurrentCamera
+		if shiftLockOn and humNow and rootNow and rootNow:IsA("BasePart") and cam then
+			humNow.AutoRotate = false
+			local lookFlat = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+			if lookFlat.Magnitude > 0.01 then
+				rootNow.CFrame = CFrame.lookAt(rootNow.Position, rootNow.Position + lookFlat.Unit)
+			end
+		elseif humNow and not humNow.AutoRotate then
+			humNow.AutoRotate = true
+		end
+
 		if timerLabel then
 			local runElapsed = math.max(0, os.clock() - runStartClock)
 			local mins = math.floor(runElapsed / 60)

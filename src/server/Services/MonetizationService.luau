@@ -242,6 +242,34 @@ local function grantDevProductEffect(player: Player, productKey: string): boolea
 	elseif productKey == "CLAN_SLOT_EXPANSION" then
 		Net.GetEvent("ToastNotification"):FireClient(player, "Clan capacity expanded by +10 slots!", "Success")
 		return true
+	elseif
+		productKey == "COINS_500"
+		or productKey == "COINS_1500"
+		or productKey == "COINS_5000"
+		or productKey == "COINS_15000"
+	then
+		local grantMap: { [string]: number } = {
+			COINS_500 = 500,
+			COINS_1500 = 1500,
+			COINS_5000 = 5000,
+			COINS_15000 = 15000,
+		}
+		local amount = grantMap[productKey] or 500
+		profile.Coins += amount
+		DataService.SyncToClient(player)
+		if towerHooks and towerHooks.OnCosmeticsGranted then
+			towerHooks.OnCosmeticsGranted(player)
+		end
+		AnalyticsService.LogCoinFlow(
+			player,
+			true,
+			amount,
+			profile.Coins,
+			Enum.AnalyticsEconomyTransactionType.IAP,
+			productKey
+		)
+		Net.GetEvent("ToastNotification"):FireClient(player, `+{amount} Coins added to your balance!`, "Success")
+		return true
 	end
 
 	return false

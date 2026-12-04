@@ -523,7 +523,7 @@ local function buildUi()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Compact Left-Rail SHOP & REWARDS Button
+	-- Compact Left-Rail CUSTOMIZE & REWARDS Button
 	local openBtn = Instance.new("TextButton")
 	openBtn.Name = "OpenShopBtn"
 	openBtn.AnchorPoint = Vector2.new(0, 0.5)
@@ -534,7 +534,7 @@ local function buildUi()
 	openBtn.Font = Enum.Font.GothamBold
 	openBtn.TextColor3 = GameConfig.Colors.CrispWhite
 	openBtn.TextSize = 13
-	openBtn.Text = "SKINS, CHESTS & CODES"
+	openBtn.Text = "CUSTOMIZE & REWARDS"
 	openBtn.Parent = gui
 	styleBox(openBtn, GameConfig.Colors.SoftAmethyst, 6)
 
@@ -593,15 +593,32 @@ local function buildUi()
 	eyebrow.Parent = modal
 
 	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(0.65, 0, 0, 26)
+	title.Size = UDim2.new(0.5, 0, 0, 26)
 	title.Position = UDim2.fromOffset(22, 26)
 	title.BackgroundTransparency = 1
 	title.Font = Enum.Font.GothamBold
 	title.TextColor3 = GameConfig.Colors.ChampagneGold
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextSize = 20
-	title.Text = "SKINS, CHESTS & CODES"
+	title.Text = "CUSTOMIZER & VAULT"
 	title.Parent = modal
+
+	-- Quick +500 COINS Purchase Button right inside the Customizer header!
+	local buyCoinsBtn = Instance.new("TextButton")
+	buyCoinsBtn.AnchorPoint = Vector2.new(1, 0)
+	buyCoinsBtn.Position = UDim2.new(1, -196, 0, 18)
+	buyCoinsBtn.Size = UDim2.fromOffset(108, 32)
+	buyCoinsBtn.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+	buyCoinsBtn.Font = Enum.Font.GothamBold
+	buyCoinsBtn.TextColor3 = GameConfig.Colors.Obsidian
+	buyCoinsBtn.TextSize = 11
+	buyCoinsBtn.Text = "+ BUY COINS"
+	buyCoinsBtn.Parent = modal
+	styleBox(buyCoinsBtn, GameConfig.Colors.ChampagneGold, 6, 0.1)
+	wireHover(buyCoinsBtn, GameConfig.Colors.ChampagneGold, Color3.fromRGB(238, 202, 82))
+	buyCoinsBtn.Activated:Connect(function()
+		Net.GetEvent("RequestBuyProduct"):FireServer("COINS_500")
+	end)
 
 	-- Live Coin Pill in Modal Header
 	local coinPill = Instance.new("TextLabel")

@@ -311,10 +311,14 @@ function StoryAndCinematicsController.Init()
 end
 
 function StoryAndCinematicsController.Start()
-	-- Non-blocking AAA Title Reveal on join
-	task.delay(0.7, function()
+	-- Show interactive Welcome Story & Controls Card cleanly after load settles (never missed!)
+	task.delay(1.8, function()
 		lastAnnouncedZone = 1
-		showCinematicBanner("TETHERED", "500m TO THE SOVEREIGN CROWN · ANCHOR OR FALL TOGETHER", 3.6)
+		showCinematicBanner(
+			"TETHERED",
+			"500m TO THE SOVEREIGN CROWN · [SHIFT] LOCK · [E] ANCHOR · CLICK NPCs FOR LORE",
+			5.5
+		)
 	end)
 
 	Net.GetEvent("OpenWardenStory").OnClientEvent:Connect(function()
