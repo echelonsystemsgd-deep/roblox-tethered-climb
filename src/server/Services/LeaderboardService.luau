@@ -209,20 +209,20 @@ function LeaderboardService.Init()
 	folder.Parent = Workspace
 
 	local baseY = GameConfig.Tower.BaseY
-	local spawnLook = Vector3.new(34, baseY + 7, -12)
+	local spawnLook = Vector3.new(34, baseY + 7, -10)
 
-	-- Place two sleek Global Summit Monoliths framing the Obsidian Courtyard!
+	-- Place both sleek Global Summit Monoliths cleanly inside the 92x92 Obsidian Courtyard (X/Z in [-46, +46])
 	mostSummitsRows = buildBoardMonolith(
 		"MostSummitsBoard",
 		"GLOBAL MOST SUMMITS",
-		Vector3.new(12, baseY + 7, -26),
+		Vector3.new(12, baseY + 7, -28),
 		spawnLook,
 		folder
 	)
 	fastestRows = buildBoardMonolith(
 		"FastestSummitBoard",
 		"FASTEST 500m SUMMIT",
-		Vector3.new(44, baseY + 7, -30),
+		Vector3.new(30, baseY + 7, -34),
 		spawnLook,
 		folder
 	)
