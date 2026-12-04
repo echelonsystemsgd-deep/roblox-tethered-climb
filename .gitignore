@@ -1,0 +1,20 @@
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# Rojo / Roblox build artifacts
+build/
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+*.rbxl.lock
+*.rbxlx.lock
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+.vscode/*.log
