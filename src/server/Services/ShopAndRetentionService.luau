@@ -132,6 +132,13 @@ function ShopAndRetentionService.SetHooks(h: RetentionHooks)
 	hooks = h
 end
 
+function ShopAndRetentionService.RefreshPlayer(player: Player)
+	if player.Character then
+		applyCharacterCosmetics(player, player.Character)
+	end
+	syncRetentionState(player)
+end
+
 function ShopAndRetentionService.GetEquippedRopeColors(player: Player): (Color3?, Color3?)
 	local profile = DataService.GetProfile(player)
 	if not profile or not profile.Equipped.RopeSkin then

@@ -42,6 +42,7 @@ local store: GlobalDataStore? = nil
 local storeAvailable = false
 local profiles: { [Player]: PlayerProfile } = {}
 local loadedFlags: { [Player]: boolean } = {}
+local sessionLoadFailed: { [Player]: boolean } = {}
 local isShuttingDown = false
 
 local function createDefaultProfile(): PlayerProfile
@@ -181,6 +182,11 @@ function DataService.SaveAsync(player: Player, releaseLock: boolean?): boolean
 		return false
 	end
 
+	-- Never overwrite cloud data if this session failed to load from DataStore!
+	if sessionLoadFailed[player] then
+		return false
+	end
+
 	if not storeAvailable then
 		-- Studio fallback when API Services are disabled
 		return true
@@ -238,21 +244,28 @@ local function loadPlayerProfile(player: Player)
 
 	if ok and type(loaded) == "table" then
 		profiles[player] = reconcileProfile(loaded)
+		loadedFlags[player] = true
 	else
-		warn(`[TETHERED][DataService] Falling back to in-memory profile for {player.Name}: {tostring(loaded)}`)
+		warn(
+			`[TETHERED][DataService] DataStore load failed for {player.Name} — read-only fallback active: {tostring(
+				loaded
+			)}`
+		)
+		sessionLoadFailed[player] = true
 		profiles[player] = createDefaultProfile()
+		loadedFlags[player] = false
 	end
 
-	loadedFlags[player] = true
 	DataService.SyncToClient(player)
 end
 
 local function onPlayerRemoving(player: Player)
-	if profiles[player] then
+	if profiles[player] and not sessionLoadFailed[player] then
 		DataService.SaveAsync(player, true)
 	end
 	profiles[player] = nil
 	loadedFlags[player] = nil
+	sessionLoadFailed[player] = nil
 end
 
 function DataService.Init()

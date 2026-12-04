@@ -51,6 +51,8 @@ TowerService.SetTeleportGraceCallback(function(player: Player, seconds: number)
 	AntiExploitService.GrantGrace(player, seconds)
 end)
 
+TetherService.SetRopeColorProvider(ShopAndRetentionService.GetEquippedRopeColors)
+
 MonetizationService.SetTowerHooks({
 	GetLastSafeCFrame = TowerService.GetLastSafeCFrame,
 	GetCurrentStage = TowerService.GetCurrentStage,
@@ -62,6 +64,7 @@ MonetizationService.SetTowerHooks({
 		local partner = TetherService.GetPartner(player)
 		return partner ~= nil and TowerService.IsPlayerFalling(partner)
 	end,
+	OnCosmeticsGranted = ShopAndRetentionService.RefreshPlayer,
 })
 
 AntiExploitService.SetHooks({

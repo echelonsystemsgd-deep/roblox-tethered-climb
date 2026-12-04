@@ -153,11 +153,12 @@ local function buildUi()
 	fill.Parent = barBg
 	anchorBarFill = fill
 
-	-- Incoming Invite Modal (compact bottom-left toast)
+	-- Incoming Invite Modal (bottom-center so it never overlaps the left rail on any viewport)
 	local inv = Instance.new("Frame")
 	inv.Name = "InvitePrompt"
-	inv.Position = UDim2.fromOffset(16, 224)
-	inv.Size = UDim2.fromOffset(240, 88)
+	inv.AnchorPoint = Vector2.new(0.5, 1)
+	inv.Position = UDim2.new(0.5, 0, 1, -136)
+	inv.Size = UDim2.fromOffset(260, 88)
 	inv.BackgroundColor3 = GameConfig.Colors.Obsidian
 	inv.BackgroundTransparency = 0.08
 	inv.Visible = false
@@ -278,7 +279,7 @@ function TetherUiController.Start()
 				actionBtn.Text = "UNTETHER"
 				actionBtn.TextColor3 = GameConfig.Colors.DangerRed
 			else
-				statusText.Text = "SOLO CLIMB · CLICK PLAYER TO LINK"
+				statusText.Text = "SOLO · CLICK PLAYER TO LINK"
 				actionBtn.Text = "FIND PARTNER"
 				actionBtn.TextColor3 = GameConfig.Colors.ChampagneGold
 			end

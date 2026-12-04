@@ -17,10 +17,13 @@ type TetherPair = {
 	IsFriendBonus: boolean,
 	Trove: Trove.Trove,
 	Rope: RopeConstraint?,
+	Spring: SpringConstraint?,
 	BeamPrimary: Beam?,
 	BeamCore: Beam?,
 	AttachmentA: Attachment?,
 	AttachmentB: Attachment?,
+	BasePrimaryColor: Color3,
+	BaseSecondaryColor: Color3,
 	LastCatchNotify: number,
 }
 
@@ -45,6 +48,11 @@ local activePairs: { [Player]: TetherPair } = {}
 local anchorStates: { [Player]: AnchorState } = {}
 local pendingInvites: { [Player]: PendingInvite } = {} -- keyed by Target
 local quickPairQueue: { Player } = {}
+local ropeColorProvider: ((Player) -> (Color3?, Color3?))? = nil
+
+function TetherService.SetRopeColorProvider(fn: (Player) -> (Color3?, Color3?))
+	ropeColorProvider = fn
+end
 
 local function getRootAndHumanoid(player: Player): (BasePart?, Humanoid?)
 	local character = player.Character
@@ -153,6 +161,9 @@ local function attachRopeToCharacters(pair: TetherPair)
 	if pair.Rope then
 		pair.Rope:Destroy()
 	end
+	if pair.Spring then
+		pair.Spring:Destroy()
+	end
 	if pair.BeamPrimary then
 		pair.BeamPrimary:Destroy()
 	end
@@ -204,7 +215,7 @@ local function attachRopeToCharacters(pair: TetherPair)
 	beamPrimary.Name = "TetherBeamAura"
 	beamPrimary.Attachment0 = attA
 	beamPrimary.Attachment1 = attB
-	beamPrimary.Color = ColorSequence.new(GameConfig.Colors.SoftAmethyst)
+	beamPrimary.Color = ColorSequence.new(pair.BasePrimaryColor)
 	beamPrimary.Width0 = 0.42
 	beamPrimary.Width1 = 0.42
 	beamPrimary.LightEmission = 0.85
@@ -218,7 +229,7 @@ local function attachRopeToCharacters(pair: TetherPair)
 	beamCore.Name = "TetherBeamCore"
 	beamCore.Attachment0 = attA
 	beamCore.Attachment1 = attB
-	beamCore.Color = ColorSequence.new(GameConfig.Colors.ChampagneGold)
+	beamCore.Color = ColorSequence.new(pair.BaseSecondaryColor)
 	beamCore.Width0 = 0.14
 	beamCore.Width1 = 0.14
 	beamCore.LightEmission = 1
@@ -229,6 +240,7 @@ local function attachRopeToCharacters(pair: TetherPair)
 	pair.AttachmentA = attA
 	pair.AttachmentB = attB
 	pair.Rope = rope
+	pair.Spring = spring
 	pair.BeamPrimary = beamPrimary
 	pair.BeamCore = beamCore
 
@@ -314,6 +326,20 @@ function TetherService.CreateTether(playerA: Player, playerB: Player): boolean
 		isFriend = true
 	end
 
+	local basePrimary = GameConfig.Colors.SoftAmethyst
+	local baseSecondary = GameConfig.Colors.ChampagneGold
+	if ropeColorProvider then
+		local pA1, pA2 = ropeColorProvider(playerA)
+		local pB1, pB2 = ropeColorProvider(playerB)
+		if pA1 and pA2 then
+			basePrimary = pA1
+			baseSecondary = pA2
+		elseif pB1 and pB2 then
+			basePrimary = pB1
+			baseSecondary = pB2
+		end
+	end
+
 	local pairTrove = Trove.new()
 	local pair: TetherPair = {
 		PlayerA = playerA,
@@ -321,10 +347,13 @@ function TetherService.CreateTether(playerA: Player, playerB: Player): boolean
 		IsFriendBonus = isFriend,
 		Trove = pairTrove,
 		Rope = nil,
+		Spring = nil,
 		BeamPrimary = nil,
 		BeamCore = nil,
 		AttachmentA = nil,
 		AttachmentB = nil,
+		BasePrimaryColor = basePrimary,
+		BaseSecondaryColor = baseSecondary,
 		LastCatchNotify = 0,
 	}
 
@@ -392,6 +421,12 @@ function TetherService.ApplyRopeSkin(player: Player, primary: Color3?, secondary
 	local pair = activePairs[player]
 	if not pair then
 		return
+	end
+	if primary then
+		pair.BasePrimaryColor = primary
+	end
+	if secondary then
+		pair.BaseSecondaryColor = secondary
 	end
 	if pair.BeamPrimary and primary then
 		pair.BeamPrimary.Color = ColorSequence.new(primary)
@@ -572,7 +607,14 @@ function TetherService.Start()
 		onPlayerAdded(player)
 	end
 
+	local anchorSyncAccum = 0
 	RunService.Heartbeat:Connect(function(dt: number)
+		anchorSyncAccum += dt
+		local shouldSyncStamina = anchorSyncAccum >= 0.1
+		if shouldSyncStamina then
+			anchorSyncAccum = 0
+		end
+
 		-- 1. Update ANCHOR brace stamina & activation
 		for player, state in pairs(anchorStates) do
 			local isTethered = activePairs[player] ~= nil
@@ -588,6 +630,9 @@ function TetherService.Start()
 					if state.Stamina <= 0 then
 						releaseAnchorBrace(player)
 						Net.GetEvent("AnchorFeedback"):FireClient(player, "Exhausted", 0)
+					elseif shouldSyncStamina then
+						Net.GetEvent("AnchorFeedback")
+							:FireClient(player, "Locked", state.Stamina / GameConfig.Anchor.MaxStaminaSeconds)
 					end
 				end
 			else
@@ -596,14 +641,19 @@ function TetherService.Start()
 					Net.GetEvent("AnchorFeedback")
 						:FireClient(player, "Released", state.Stamina / GameConfig.Anchor.MaxStaminaSeconds)
 				end
+				local prevStamina = state.Stamina
 				state.Stamina = math.min(
 					GameConfig.Anchor.MaxStaminaSeconds,
 					state.Stamina + (GameConfig.Anchor.RechargePerSecond * dt)
 				)
+				if isTethered and shouldSyncStamina and state.Stamina ~= prevStamina then
+					Net.GetEvent("AnchorFeedback")
+						:FireClient(player, "Released", state.Stamina / GameConfig.Anchor.MaxStaminaSeconds)
+				end
 			end
 		end
 
-		-- 2. Elastic tension damping + Mid-Air Catch detection
+		-- 2. Elastic tension visual feedback + Mid-Air Catch detection
 		local visited: { [TetherPair]: boolean } = {}
 		for _, pair in pairs(activePairs) do
 			if visited[pair] then
@@ -621,11 +671,11 @@ function TetherService.Start()
 			local dist = delta.Magnitude
 			local ratio = dist / GameConfig.Tether.RopeLength
 
-			-- Visual tension feedback on the Beam
+			-- Visual tension feedback preserving equipped Rope Skin colors
 			if pair.BeamPrimary then
 				local tensionGlow = math.clamp((ratio - 0.7) / 0.3, 0, 1)
 				pair.BeamPrimary.Color =
-					ColorSequence.new(GameConfig.Colors.SoftAmethyst:Lerp(GameConfig.Colors.ChampagneGold, tensionGlow))
+					ColorSequence.new(pair.BasePrimaryColor:Lerp(pair.BaseSecondaryColor, tensionGlow))
 				pair.BeamPrimary.Width0 = 0.36 + (tensionGlow * 0.24)
 				pair.BeamPrimary.Width1 = 0.36 + (tensionGlow * 0.24)
 			end

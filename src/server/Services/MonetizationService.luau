@@ -23,6 +23,7 @@ export type TowerHooks = {
 	RewindPlayerToSafe: (Player) -> boolean,
 	GetPartner: (Player) -> Player?,
 	IsPartnerFalling: (Player) -> boolean,
+	OnCosmeticsGranted: ((Player) -> ())?,
 }
 
 local DEFAULT_GRAVITY = 196.2
@@ -204,6 +205,9 @@ local function grantDevProductEffect(player: Player, productKey: string): boolea
 		profile.OwnedCosmetics["Trail_ChampagneGold"] = true
 		profile.Equipped.Trail = "Trail_ChampagneGold"
 		DataService.SyncToClient(player)
+		if towerHooks and towerHooks.OnCosmeticsGranted then
+			towerHooks.OnCosmeticsGranted(player)
+		end
 		Net.GetEvent("ToastNotification")
 			:FireClient(player, "Starter Climb Pack unlocked! (+1 Save Token + Champagne Trail)", "Success")
 		return true
@@ -213,6 +217,9 @@ local function grantDevProductEffect(player: Player, productKey: string): boolea
 		profile.OwnedCosmetics["Rope_MoltenGold"] = true
 		profile.OwnedCosmetics["Aura_Void"] = true
 		DataService.SyncToClient(player)
+		if towerHooks and towerHooks.OnCosmeticsGranted then
+			towerHooks.OnCosmeticsGranted(player)
+		end
 		Net.GetEvent("ToastNotification")
 			:FireClient(player, "Mythic Tether Bundle unlocked! (+5 Save Tokens + Mythic Skins)", "Success")
 		return true

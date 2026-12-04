@@ -58,6 +58,7 @@ local function buildTouchAnchorButton()
 	corner.Parent = btn
 
 	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = GameConfig.Colors.ChampagneGold
 	stroke.Thickness = 2
 	stroke.Parent = btn
