@@ -86,7 +86,7 @@ function MobileControlsController.Init()
 end
 
 function MobileControlsController.Start()
-	-- Desktop (LeftShift) + Gamepad (ButtonL2) bindings
+	-- Desktop (E / F so LeftShift stays 100% free for Shift Lock!) + Gamepad (ButtonL2) bindings
 	ContextActionService:BindAction("TetheredAnchor", function(_actionName: string, state: Enum.UserInputState)
 		if state == Enum.UserInputState.Begin then
 			setAnchor(true)
@@ -94,7 +94,7 @@ function MobileControlsController.Start()
 			setAnchor(false)
 		end
 		return Enum.ContextActionResult.Pass
-	end, false, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL2)
+	end, false, Enum.KeyCode.E, Enum.KeyCode.F, Enum.KeyCode.ButtonL2)
 
 	-- Show mobile touch ANCHOR button automatically on touch devices when tethered
 	Net.GetEvent("TetherStateChanged").OnClientEvent:Connect(function(state: { Linked: boolean })

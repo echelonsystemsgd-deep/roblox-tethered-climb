@@ -134,7 +134,7 @@ local function buildUi()
 	cue.Font = Enum.Font.GothamBold
 	cue.TextColor3 = GameConfig.Colors.ChampagneGold
 	cue.TextSize = 11
-	cue.Text = "HOLD [SHIFT] TO ANCHOR CATCH"
+	cue.Text = "HOLD [E] TO ANCHOR CATCH"
 	cue.Parent = anchorWrap
 	anchorCueLabel = cue
 
@@ -302,7 +302,7 @@ function TetherUiController.Start()
 				anchorCueLabel.Text = "ANCHOR EXHAUSTED · RECHARGING"
 				anchorCueLabel.TextColor3 = GameConfig.Colors.DangerRed
 			else
-				anchorCueLabel.Text = "HOLD [SHIFT] TO ANCHOR CATCH"
+				anchorCueLabel.Text = "HOLD [E] TO ANCHOR CATCH"
 				anchorCueLabel.TextColor3 = GameConfig.Colors.ChampagneGold
 			end
 		end

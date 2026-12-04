@@ -82,12 +82,24 @@ function SoundAndJuiceController.Start()
 			spawnBurst(pos, GameConfig.Colors.ChampagneGold, 24)
 			triggerCameraShake(0.2)
 		elseif eventKind == "Bounce" then
+			if root and root:IsA("BasePart") then
+				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+				local power = if typeof(arg2) == "number" then arg2 else 85
+				if humanoid then
+					humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+				end
+				local vel = root.AssemblyLinearVelocity
+				root.AssemblyLinearVelocity = Vector3.new(vel.X, power, vel.Z)
+			end
 			spawnBurst(pos, GameConfig.Colors.SoftAmethyst, 16)
 			triggerCameraShake(0.28)
 		elseif eventKind == "AnchorCatch" then
 			spawnBurst(pos, GameConfig.Colors.ChampagneGold, 20)
 			triggerCameraShake(GameConfig.Anchor.CatchShakeIntensity)
 		elseif eventKind == "HitHazard" then
+			if root and root:IsA("BasePart") and typeof(arg2) == "Vector3" then
+				root.AssemblyLinearVelocity = arg2
+			end
 			spawnBurst(pos, GameConfig.Colors.DangerRed, 18)
 			triggerCameraShake(0.55)
 		elseif eventKind == "TetherLinked" then

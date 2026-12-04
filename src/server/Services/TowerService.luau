@@ -275,14 +275,12 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			local root = character:FindFirstChild("HumanoidRootPart")
 			if root and root:IsA("BasePart") then
 				cooldowns[player] = now
-				local vel = root.AssemblyLinearVelocity
-				root.AssemblyLinearVelocity = Vector3.new(vel.X, bouncePower, vel.Z)
-
 				local state = playerStates[player]
 				if state then
 					state.LastBounceTime = now
 				end
-				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "Bounce", part.Position)
+				-- Client owns character physics: deliver authoritative bounce power to client for instant launch
+				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "Bounce", part.Position, bouncePower)
 			end
 		end)
 	elseif def.Kind == "SpinningBeam" then
@@ -322,8 +320,8 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 				if flatDir.Magnitude < 0.1 then
 					flatDir = Vector3.new(1, 0, 0)
 				end
-				root.AssemblyLinearVelocity = flatDir.Unit * 42 + Vector3.new(0, 18, 0)
-				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position)
+				local knockback = flatDir.Unit * 42 + Vector3.new(0, 18, 0)
+				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position, knockback)
 			end
 		end)
 	elseif def.Kind == "DisappearingTile" then
@@ -420,8 +418,8 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 				if flat.Magnitude < 0.1 then
 					flat = Vector3.new(1, 0, 0)
 				end
-				root.AssemblyLinearVelocity = flat.Unit * 48 + Vector3.new(0, 20, 0)
-				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position)
+				local knockback = flat.Unit * 48 + Vector3.new(0, 20, 0)
+				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position, knockback)
 			end
 		end)
 	elseif def.Kind == "WindZone" then
