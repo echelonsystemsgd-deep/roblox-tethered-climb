@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -11,10 +12,39 @@ local Net = require(Shared.Net)
 
 local localPlayer = Players.LocalPlayer
 
+-- Verified built-in Roblox UI/gameplay SFX with pitch randomization (zero ear fatigue)
+local SFX = {
+	Checkpoint = "rbxasset://sounds/electronicpingshort.wav",
+	Bounce = "rbxasset://sounds/swoosh.wav",
+	AnchorCatch = "rbxasset://sounds/metal_clang.wav",
+	HitHazard = "rbxasset://sounds/uuhhh.mp3",
+	Rewind = "rbxasset://sounds/swoosh.wav",
+	TetherLinked = "rbxasset://sounds/electronicpingshort.wav",
+}
+
 local SoundAndJuiceController = {}
 
 local shakeMagnitude = 0
 local shakeDecay = 6.5
+
+local function playSfx(soundId: string, volume: number?, basePitch: number?)
+	local sound = Instance.new("Sound")
+	sound.SoundId = soundId
+	sound.Volume = volume or 0.45
+	sound.PlaybackSpeed = (basePitch or 1.0) * (0.94 + math.random() * 0.12)
+	sound.Parent = SoundService
+	pcall(function()
+		sound:Play()
+	end)
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+	task.delay(3, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
 
 local function triggerCameraShake(intensity: number)
 	shakeMagnitude = math.max(shakeMagnitude, intensity)
@@ -79,9 +109,11 @@ function SoundAndJuiceController.Start()
 		local pos = if root and root:IsA("BasePart") then root.Position else Vector3.zero
 
 		if eventKind == "Checkpoint" then
+			playSfx(SFX.Checkpoint, 0.5, 1.15)
 			spawnBurst(pos, GameConfig.Colors.ChampagneGold, 24)
 			triggerCameraShake(0.2)
 		elseif eventKind == "Bounce" then
+			playSfx(SFX.Bounce, 0.55, 1.2)
 			if root and root:IsA("BasePart") then
 				local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 				local power = if typeof(arg2) == "number" then arg2 else 85
@@ -94,15 +126,18 @@ function SoundAndJuiceController.Start()
 			spawnBurst(pos, GameConfig.Colors.SoftAmethyst, 16)
 			triggerCameraShake(0.28)
 		elseif eventKind == "AnchorCatch" then
+			playSfx(SFX.AnchorCatch, 0.55, 1.0)
 			spawnBurst(pos, GameConfig.Colors.ChampagneGold, 20)
 			triggerCameraShake(GameConfig.Anchor.CatchShakeIntensity)
 		elseif eventKind == "HitHazard" then
+			playSfx(SFX.HitHazard, 0.45, 1.0)
 			if root and root:IsA("BasePart") and typeof(arg2) == "Vector3" then
 				root.AssemblyLinearVelocity = arg2
 			end
 			spawnBurst(pos, GameConfig.Colors.DangerRed, 18)
 			triggerCameraShake(0.55)
 		elseif eventKind == "Rewind" then
+			playSfx(SFX.Rewind, 0.6, 1.35)
 			if character and root and root:IsA("BasePart") then
 				root.AssemblyLinearVelocity = Vector3.zero
 				if typeof(arg1) == "CFrame" then
@@ -112,6 +147,7 @@ function SoundAndJuiceController.Start()
 			spawnBurst(pos, GameConfig.Colors.ChampagneGold, 28)
 			triggerCameraShake(0.24)
 		elseif eventKind == "TetherLinked" then
+			playSfx(SFX.TetherLinked, 0.45, 0.95)
 			spawnBurst(pos, GameConfig.Colors.SoftAmethyst, 18)
 			triggerCameraShake(0.18)
 		elseif eventKind == "BigFall" then

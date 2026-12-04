@@ -14,8 +14,9 @@ local MonetizationService = require(Services.MonetizationService)
 local LeaderboardService = require(Services.LeaderboardService)
 local AntiExploitService = require(Services.AntiExploitService)
 local ShopAndRetentionService = require(Services.ShopAndRetentionService)
+local WorldAndStoryService = require(Services.WorldAndStoryService)
 
--- Deterministic Phase 3 Server Bootstrap: Net -> Init() -> Wire -> Start()
+-- Deterministic Server Bootstrap: Net -> Init() -> Wire -> Start()
 Net.Init()
 DataService.Init()
 AnalyticsService.Init()
@@ -25,6 +26,7 @@ MonetizationService.Init()
 LeaderboardService.Init()
 AntiExploitService.Init()
 ShopAndRetentionService.Init()
+WorldAndStoryService.Init()
 
 -- Cross-service wiring (zero circular dependencies)
 TowerService.SetCoinMultiplierProvider(function(player: Player): number
@@ -88,5 +90,8 @@ MonetizationService.Start()
 LeaderboardService.Start()
 AntiExploitService.Start()
 ShopAndRetentionService.Start()
+WorldAndStoryService.Start()
 
-print("[TETHERED] Server Phase 3 initialized cleanly (Leaderboards, Shop, Streaks, Chests, Anti-Exploit).")
+print(
+	"[TETHERED] Server initialized cleanly (50 Stages, Animated World & Warden NPC, Leaderboards, Shop, Anti-Exploit)."
+)

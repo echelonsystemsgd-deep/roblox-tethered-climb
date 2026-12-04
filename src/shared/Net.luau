@@ -33,6 +33,7 @@ export type RemoteName =
 	| "RedeemCreatorCode"
 	| "RequestPrestige"
 	| "RetentionStateSync"
+	| "OpenWardenStory"
 
 local REMOTE_NAMES: { RemoteName } = {
 	"RequestTether",
@@ -62,6 +63,7 @@ local REMOTE_NAMES: { RemoteName } = {
 	"RedeemCreatorCode",
 	"RequestPrestige",
 	"RetentionStateSync",
+	"OpenWardenStory",
 }
 
 local Net = {}
