@@ -44,11 +44,12 @@ local function buildUi()
 	gui.IgnoreGuiInset = true
 	gui.Parent = playerGui
 
-	-- Left-side compact Tether & Invite Rail (zero viewport clutter)
+	-- Left-side compact Tether & Invite Rail (mid-left so it never overlaps Roblox's top-left chat)
 	local card = Instance.new("Frame")
 	card.Name = "TetherCard"
-	card.Position = UDim2.fromOffset(16, 86)
-	card.Size = UDim2.fromOffset(216, 126)
+	card.AnchorPoint = Vector2.new(0, 0.5)
+	card.Position = UDim2.new(0, 16, 0.5, 0)
+	card.Size = UDim2.fromOffset(232, 126)
 	card.BackgroundColor3 = GameConfig.Colors.Obsidian
 	card.BackgroundTransparency = 0.16
 	card.Parent = gui
@@ -62,8 +63,8 @@ local function buildUi()
 	title.Font = Enum.Font.GothamBold
 	title.TextColor3 = GameConfig.Colors.CrispWhite
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextSize = 13
-	title.Text = "SOLO CLIMB · CLICK PLAYER TO LINK"
+	title.TextSize = 12
+	title.Text = "SOLO · CLICK PLAYER TO LINK"
 	title.TextTruncate = Enum.TextTruncate.AtEnd
 	title.Parent = card
 	statusText = title

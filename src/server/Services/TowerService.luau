@@ -102,12 +102,19 @@ local function buildObsidianBase(root: Folder)
 		"ObsidianDeck",
 		Vector3.new(92, 4, 92),
 		CFrame.new(0, baseY - 2, 0),
-		GameConfig.Colors.Obsidian,
+		Color3.fromRGB(36, 30, 52),
 		Enum.Material.Slate,
 		baseFolder
 	)
 	deck:SetAttribute("SafeLedge", true)
 	applyTrim(deck, GameConfig.Colors.ChampagneGold)
+
+	-- Warm architectural uplift light at the base courtyard
+	local baseLight = Instance.new("PointLight")
+	baseLight.Color = GameConfig.Colors.SoftAmethyst
+	baseLight.Brightness = 2.2
+	baseLight.Range = 60
+	baseLight.Parent = deck
 
 	-- Central Sky Beacon Spire (draws the player's eye straight up the 500m tower)
 	local spireHeight = 560
@@ -115,7 +122,7 @@ local function buildObsidianBase(root: Folder)
 		"CentralSpire",
 		Vector3.new(10, spireHeight, 10),
 		CFrame.new(0, baseY + (spireHeight * 0.5) - 4, 0),
-		GameConfig.Colors.MidnightPurple,
+		Color3.fromRGB(40, 28, 66),
 		Enum.Material.SmoothPlastic,
 		baseFolder
 	)
@@ -132,7 +139,7 @@ local function buildObsidianBase(root: Folder)
 	)
 	core.CanCollide = false
 
-	-- Architectural Ring Accents every 50 studs up the Central Spire
+	-- Architectural Ring Accents every 70 studs up the Central Spire
 	for y = 35, 525, 70 do
 		local ring = createArchitecturalPart(
 			`SpireRing_{y}`,
@@ -143,6 +150,11 @@ local function buildObsidianBase(root: Folder)
 			baseFolder
 		)
 		ring.CanCollide = false
+		local ringLight = Instance.new("PointLight")
+		ringLight.Color = GameConfig.Colors.ChampagneGold
+		ringLight.Brightness = 1.6
+		ringLight.Range = 48
+		ringLight.Parent = ring
 	end
 
 	-- Remove default Baseplate if present so the abyss below feels dramatic
@@ -151,28 +163,36 @@ local function buildObsidianBase(root: Folder)
 		existingBaseplate:Destroy()
 	end
 
-	-- Remove default SpawnLocation and place ours facing Stage 1's first jump
+	-- Remove default SpawnLocation and place ours facing Stage 1's first jump & the Spire
 	for _, child in ipairs(Workspace:GetChildren()) do
 		if child:IsA("SpawnLocation") then
 			child:Destroy()
 		end
 	end
 
+	local spawnPos = Vector3.new(34, baseY + 0.5, -12)
+	local lookTarget = Vector3.new(24, baseY + 8, 18)
+
 	local spawnLoc = Instance.new("SpawnLocation")
 	spawnLoc.Name = "ObsidianSpawn"
 	spawnLoc.Anchored = true
 	spawnLoc.CanCollide = true
 	spawnLoc.Size = Vector3.new(12, 1, 12)
-	spawnLoc.Color = GameConfig.Colors.MidnightPurple
+	spawnLoc.Color = Color3.fromRGB(48, 36, 76)
 	spawnLoc.Material = Enum.Material.SmoothPlastic
 	spawnLoc.Neutral = true
 	spawnLoc.Duration = 0
-	-- Place at angle 0 facing the start of the spiral climb
-	spawnLoc.CFrame = CFrame.lookAt(Vector3.new(34, baseY + 0.5, -14), Vector3.new(34, baseY + 2, 10))
+	spawnLoc.CFrame = CFrame.lookAt(spawnPos, lookTarget)
 	spawnLoc.Parent = baseFolder
 	applyTrim(spawnLoc, GameConfig.Colors.ChampagneGold)
 
-	checkpointCFrames[0] = CFrame.new(34, baseY + 4, -14)
+	local spawnLight = Instance.new("PointLight")
+	spawnLight.Color = GameConfig.Colors.ChampagneGold
+	spawnLight.Brightness = 2.0
+	spawnLight.Range = 36
+	spawnLight.Parent = spawnLoc
+
+	checkpointCFrames[0] = CFrame.lookAt(Vector3.new(34, baseY + 4, -12), Vector3.new(24, baseY + 6, 18))
 end
 
 local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
