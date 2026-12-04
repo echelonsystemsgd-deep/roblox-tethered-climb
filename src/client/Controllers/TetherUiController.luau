@@ -30,6 +30,7 @@ local function styleBox(frame: GuiObject, borderColor: Color3, radius: number?)
 	corner.Parent = frame
 
 	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = borderColor
 	stroke.Transparency = 0.4
 	stroke.Thickness = 1

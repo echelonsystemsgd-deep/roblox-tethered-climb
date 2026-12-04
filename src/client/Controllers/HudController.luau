@@ -25,6 +25,7 @@ local altitudeLabel: TextLabel? = nil
 local stageLabel: TextLabel? = nil
 local coinsLabel: TextLabel? = nil
 local zoneLabel: TextLabel? = nil
+local timerLabel: TextLabel? = nil
 local railTrack: Frame? = nil
 local toastContainer: Frame? = nil
 local topBar: Frame? = nil
@@ -33,9 +34,11 @@ local playerPins: { [string]: PinEntry } = {}
 local partnerUserId: number? = nil
 local partnerLine: Frame? = nil
 local clipMode = false
+local runStartClock = os.clock()
 
 local function addStroke(parent: GuiObject, color: Color3, transparency: number?, thickness: number?)
 	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = color
 	stroke.Transparency = transparency or 0.5
 	stroke.Thickness = thickness or 1
@@ -216,7 +219,7 @@ local function buildHud()
 
 	local zLabel = Instance.new("TextLabel")
 	zLabel.Name = "ZoneLabel"
-	zLabel.Size = UDim2.new(1, -24, 0, 16)
+	zLabel.Size = UDim2.new(0.68, -12, 0, 16)
 	zLabel.Position = UDim2.fromOffset(12, 35)
 	zLabel.BackgroundTransparency = 1
 	zLabel.Font = Enum.Font.GothamMedium
@@ -226,6 +229,20 @@ local function buildHud()
 	zLabel.Text = "ZONE 1 · OBSIDIAN FOUNDRY"
 	zLabel.Parent = bar
 	zoneLabel = zLabel
+
+	local tLabel = Instance.new("TextLabel")
+	tLabel.Name = "RunTimerLabel"
+	tLabel.Size = UDim2.new(0.32, -12, 0, 16)
+	tLabel.Position = UDim2.new(0.68, 0, 0, 35)
+	tLabel.BackgroundTransparency = 1
+	tLabel.Font = Enum.Font.GothamBold
+	tLabel.TextColor3 = GameConfig.Colors.CrispWhite
+	tLabel.TextTransparency = 0.25
+	tLabel.TextXAlignment = Enum.TextXAlignment.Right
+	tLabel.TextSize = 11
+	tLabel.Text = "00:00.0"
+	tLabel.Parent = bar
+	timerLabel = tLabel
 
 	-- Right-Edge Live Vertical Altitude Rail (0m -> 500m)
 	local railOuter = Instance.new("Frame")
@@ -326,6 +343,9 @@ function HudController.Start()
 		TotalStages: number,
 		CoinMultiplier: number?,
 	})
+		if data.Stage == 0 then
+			runStartClock = os.clock()
+		end
 		if stageLabel then
 			stageLabel.Text = `STAGE {data.Stage} / {data.TotalStages}`
 		end
@@ -379,6 +399,13 @@ function HudController.Start()
 	end)
 
 	RunService.RenderStepped:Connect(function(dt: number)
+		if timerLabel then
+			local runElapsed = math.max(0, os.clock() - runStartClock)
+			local mins = math.floor(runElapsed / 60)
+			local secs = runElapsed % 60
+			timerLabel.Text = string.format("%02d:%04.1f", mins, secs)
+		end
+
 		-- Update local altitude & zone readout smoothly
 		local character = localPlayer.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil

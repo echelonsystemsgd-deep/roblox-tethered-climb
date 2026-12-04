@@ -30,6 +30,29 @@ local contentScroll: ScrollingFrame? = nil
 local notifyDot: Frame? = nil
 local currentTab: string = "Cosmetics"
 local latestState: RetentionSnapshot? = nil
+local syncedAtClock = os.clock()
+local chestButtons: { [string]: TextButton } = {}
+local dailyClaimBtn: TextButton? = nil
+
+local function formatMMSS(totalSeconds: number): string
+	local secs = math.max(0, math.ceil(totalSeconds))
+	local m = math.floor(secs / 60)
+	local s = secs % 60
+	return string.format("%02d:%02d", m, s)
+end
+
+local function formatHHMMSS(totalSeconds: number): string
+	local secs = math.max(0, math.ceil(totalSeconds))
+	local h = math.floor(secs / 3600)
+	local m = math.floor((secs % 3600) / 60)
+	local s = secs % 60
+	return string.format("%02d:%02d:%02d", h, m, s)
+end
+
+local function getLiveSessionSeconds(): number
+	local base = if latestState then latestState.SessionSeconds else 0
+	return base + math.max(0, os.clock() - syncedAtClock)
+end
 
 local function styleBox(frame: GuiObject, borderColor: Color3, radius: number?)
 	local corner = Instance.new("UICorner")
@@ -37,6 +60,7 @@ local function styleBox(frame: GuiObject, borderColor: Color3, radius: number?)
 	corner.Parent = frame
 
 	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Color = borderColor
 	stroke.Transparency = 0.35
 	stroke.Thickness = 1
@@ -136,11 +160,62 @@ local function renderCosmeticsTab()
 	end
 end
 
+local function updateLiveTimers()
+	local state = latestState
+	local elapsed = getLiveSessionSeconds()
+	local anyReady = state ~= nil and state.CanClaimDaily
+
+	for _, chest in ipairs(Cosmetics.PlaytimeChests) do
+		local claimed = state ~= nil and state.ClaimedChests[chest.Id] == true
+		local remaining = chest.RequiredSeconds - elapsed
+		if not claimed and remaining <= 0 then
+			anyReady = true
+		end
+
+		local btn = chestButtons[chest.Id]
+		if btn and btn.Parent then
+			if claimed then
+				btn.BackgroundColor3 = GameConfig.Colors.SlateDark
+				btn.TextColor3 = GameConfig.Colors.CrispWhite
+				btn.Text = "CLAIMED"
+			elseif remaining <= 0 then
+				btn.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+				btn.TextColor3 = GameConfig.Colors.Obsidian
+				btn.Text = "CLAIM NOW!"
+			else
+				btn.BackgroundColor3 = GameConfig.Colors.MidnightPurple
+				btn.TextColor3 = GameConfig.Colors.SoftAmethyst
+				btn.Text = formatMMSS(remaining)
+			end
+		end
+	end
+
+	if dailyClaimBtn and dailyClaimBtn.Parent then
+		local canDaily = state == nil or state.CanClaimDaily
+		if canDaily then
+			dailyClaimBtn.BackgroundColor3 = GameConfig.Colors.ChampagneGold
+			dailyClaimBtn.TextColor3 = GameConfig.Colors.Obsidian
+			dailyClaimBtn.Text = "CLAIM DAILY"
+		else
+			local secsUntilMidnight = 86400 - (os.time() % 86400)
+			dailyClaimBtn.BackgroundColor3 = GameConfig.Colors.SlateDark
+			dailyClaimBtn.TextColor3 = GameConfig.Colors.SoftAmethyst
+			dailyClaimBtn.Text = formatHHMMSS(secsUntilMidnight)
+		end
+	end
+
+	if notifyDot then
+		notifyDot.Visible = anyReady
+	end
+end
+
 local function renderRewardsTab()
 	if not contentScroll then
 		return
 	end
 	clearContent()
+	table.clear(chestButtons)
+	dailyClaimBtn = nil
 
 	local state = latestState
 
@@ -179,19 +254,15 @@ local function renderRewardsTab()
 	dailyBtn.Size = UDim2.fromOffset(116, 36)
 	dailyBtn.Font = Enum.Font.GothamBold
 	dailyBtn.TextSize = 12
-	local canDaily = state == nil or state.CanClaimDaily
-	dailyBtn.BackgroundColor3 = if canDaily then GameConfig.Colors.ChampagneGold else GameConfig.Colors.SlateDark
-	dailyBtn.TextColor3 = if canDaily then GameConfig.Colors.Obsidian else GameConfig.Colors.CrispWhite
-	dailyBtn.Text = if canDaily then "CLAIM DAILY" else "CLAIMED"
 	dailyBtn.Parent = dailyRow
 	styleBox(dailyBtn, GameConfig.Colors.ChampagneGold, 5)
+	dailyClaimBtn = dailyBtn
 	dailyBtn.Activated:Connect(function()
 		Net.GetEvent("ClaimDailyStreak"):FireServer()
 	end)
 
-	-- 2. Timed Playtime Chests (5m / 15m / 30m)
+	-- 2. Timed Playtime Chests (5m / 15m / 30m) with live countdown timers
 	for _, chest in ipairs(Cosmetics.PlaytimeChests) do
-		local claimed = state ~= nil and state.ClaimedChests[chest.Id] == true
 		local row = Instance.new("Frame")
 		row.Size = UDim2.new(1, 0, 0, 52)
 		row.BackgroundColor3 = GameConfig.Colors.MidnightPurple
@@ -217,11 +288,9 @@ local function renderRewardsTab()
 		cBtn.Size = UDim2.fromOffset(116, 32)
 		cBtn.Font = Enum.Font.GothamBold
 		cBtn.TextSize = 12
-		cBtn.BackgroundColor3 = if claimed then GameConfig.Colors.SlateDark else GameConfig.Colors.SoftAmethyst
-		cBtn.TextColor3 = if claimed then GameConfig.Colors.CrispWhite else GameConfig.Colors.Obsidian
-		cBtn.Text = if claimed then "CLAIMED" else "CLAIM"
 		cBtn.Parent = row
 		styleBox(cBtn, GameConfig.Colors.SoftAmethyst, 5)
+		chestButtons[chest.Id] = cBtn
 		cBtn.Activated:Connect(function()
 			Net.GetEvent("ClaimPlaytimeChest"):FireServer(chest.Id)
 		end)
@@ -266,7 +335,7 @@ local function renderRewardsTab()
 		end
 	end)
 
-	-- 4. 500m Summit Prestige / Rebirth Row
+	-- 4. 500m Summit Prestige / Rebirth + Speedrun Reset Row
 	local prestigeRow = Instance.new("Frame")
 	prestigeRow.Size = UDim2.new(1, 0, 0, 56)
 	prestigeRow.BackgroundColor3 = GameConfig.Colors.MidnightPurple
@@ -274,16 +343,34 @@ local function renderRewardsTab()
 	styleBox(prestigeRow, GameConfig.Colors.ChampagneGold, 5)
 
 	local pLbl = Instance.new("TextLabel")
-	pLbl.Size = UDim2.new(0.65, 0, 1, 0)
+	pLbl.Size = UDim2.new(0.48, 0, 1, 0)
 	pLbl.Position = UDim2.fromOffset(12, 0)
 	pLbl.BackgroundTransparency = 1
 	pLbl.Font = Enum.Font.GothamBold
 	pLbl.TextColor3 = GameConfig.Colors.ChampagneGold
 	pLbl.TextXAlignment = Enum.TextXAlignment.Left
-	pLbl.TextSize = 13
+	pLbl.TextSize = 12
 	local pLevel = if state then state.Prestige else 0
-	pLbl.Text = `PRESTIGE {pLevel}  ·  +{pLevel * 15}% PERMANENT COINS`
+	pLbl.Text = `PRESTIGE {pLevel} (+{pLevel * 15}% COINS)`
 	pLbl.Parent = prestigeRow
+
+	local resetBtn = Instance.new("TextButton")
+	resetBtn.AnchorPoint = Vector2.new(1, 0.5)
+	resetBtn.Position = UDim2.new(1, -134, 0.5, 0)
+	resetBtn.Size = UDim2.fromOffset(102, 34)
+	resetBtn.BackgroundColor3 = GameConfig.Colors.Obsidian
+	resetBtn.Font = Enum.Font.GothamBold
+	resetBtn.TextColor3 = GameConfig.Colors.CrispWhite
+	resetBtn.TextSize = 11
+	resetBtn.Text = "RESTART 0m"
+	resetBtn.Parent = prestigeRow
+	styleBox(resetBtn, GameConfig.Colors.SoftAmethyst, 5)
+	resetBtn.Activated:Connect(function()
+		Net.GetEvent("RestartClimb"):FireServer()
+		if shopModal then
+			shopModal.Visible = false
+		end
+	end)
 
 	local pBtn = Instance.new("TextButton")
 	pBtn.AnchorPoint = Vector2.new(1, 0.5)
@@ -299,6 +386,8 @@ local function renderRewardsTab()
 	pBtn.Activated:Connect(function()
 		Net.GetEvent("RequestPrestige"):FireServer()
 	end)
+
+	updateLiveTimers()
 end
 
 local function refreshCurrentTab()
@@ -475,11 +564,19 @@ end
 function ShopController.Start()
 	Net.GetEvent("RetentionStateSync").OnClientEvent:Connect(function(snapshot: RetentionSnapshot)
 		latestState = snapshot
-		if notifyDot then
-			notifyDot.Visible = snapshot.CanClaimDaily
-		end
+		syncedAtClock = os.clock()
 		if shopModal and shopModal.Visible then
 			refreshCurrentTab()
+		else
+			updateLiveTimers()
+		end
+	end)
+
+	-- Live 1-second countdown ticker for Playtime Chests (5m/15m/30m) and Daily Streak UTC reset
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			updateLiveTimers()
 		end
 	end)
 end
