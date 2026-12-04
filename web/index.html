@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TETHERED — 500m Co-Op Physics Climb | Mercian Wealth</title>
+    <meta
+      name="description"
+      content="Climb 500m Solo or in 2-Player Elastic Tethered Co-Op on Roblox. Anchor your partner mid-air or fall together."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Top Navigation -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-eyebrow">MERCIAN WEALTH STUDIO</span>
+        <h1>TETHERED</h1>
+      </div>
+
+      <div class="top-actions">
+        <button id="copy-code-btn" class="btn-ghost" type="button">
+          CODE: <span class="gold">MERCIAN</span> (+250 COINS)
+        </button>
+        <a
+          class="btn-primary"
+          href="https://www.roblox.com/games/107209950637895"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          PLAY ON ROBLOX →
+        </a>
+      </div>
+    </header>
+
+    <!-- Hero Left Overlay -->
+    <main class="hero-panel">
+      <div class="pill">50 STAGES · 0m → 500m · R6 PHYSICS</div>
+      <h2>HOLD ON.<br /><span class="gold">OR FALL TOGETHER.</span></h2>
+      <p class="hero-copy">
+        Link with a friend using an elastic energy tether. Hold <strong>ANCHOR</strong> to brace
+        your feet and catch a dangling partner mid-air — or let momentum yank both of you 480m back
+        to the Obsidian Base.
+      </p>
+
+      <div class="cta-row">
+        <a class="btn-primary btn-lg" href="roblox://experiences/start?placeId=107209950637895">
+          LAUNCH IN ROBLOX APP
+        </a>
+        <a
+          class="btn-secondary btn-lg"
+          href="https://www.roblox.com/games/107209950637895"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          OPEN WEB PAGE
+        </a>
+      </div>
+
+      <!-- Interactive 3D Rope Skin Selector -->
+      <section class="card rope-picker">
+        <div class="card-label">INTERACTIVE 3D ROPE SKIN PREVIEW</div>
+        <div class="rope-swatches" id="rope-swatches">
+          <button class="swatch active" data-skin="default" type="button">Amethyst Gold</button>
+          <button class="swatch" data-skin="gold" type="button">Champagne Link</button>
+          <button class="swatch" data-skin="lightning" type="button">Lightning Arc</button>
+          <button class="swatch" data-skin="molten" type="button">Molten Sovereign</button>
+        </div>
+      </section>
+
+      <!-- Global Summit Leaderboard Snapshot -->
+      <section class="card leaderboard-card">
+        <div class="card-header">
+          <span class="card-label">500m SUMMIT HALL OF FAME</span>
+          <span class="live-badge">UNIVERSE #10781032078</span>
+        </div>
+        <ul class="lb-list" id="lb-list">
+          <li><span>#1 · Claim the Crown</span><strong class="gold">500m</strong></li>
+          <li><span>#2 · Duo Speedrun Open</span><strong class="amethyst">—</strong></li>
+          <li><span>#3 · First Launch Event</span><strong class="amethyst">—</strong></li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- Right-Edge Interactive 3D Altitude Camera Rail -->
+    <aside class="altitude-rail">
+      <div class="rail-header">ALTITUDE</div>
+      <div id="live-zone-readout" class="rail-meters">0m</div>
+      <div class="zone-buttons" id="zone-buttons">
+        <button class="zone-btn" data-zone="5" type="button">500m · Summit</button>
+        <button class="zone-btn" data-zone="4" type="button">400m · Stratosphere</button>
+        <button class="zone-btn" data-zone="3" type="button">300m · Windway</button>
+        <button class="zone-btn" data-zone="2" type="button">200m · Spires</button>
+        <button class="zone-btn active" data-zone="1" type="button">0m · Foundry</button>
+      </div>
+      <div class="rail-hint">Drag to orbit · Scroll to zoom</div>
+    </aside>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -18,3 +18,7 @@ Thumbs.db
 *.tmp
 *.log
 .vscode/*.log
+
+# Phase 5 Three.js WebGL Companion
+web/node_modules/
+web/dist/
