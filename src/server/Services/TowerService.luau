@@ -92,6 +92,23 @@ local function applyTrim(parent: BasePart, trimColor: Color3)
 	trim.Anchored = parent.Anchored
 end
 
+local function eliminateCharacter(character: Model)
+	-- Respect 1.5s protection ForceField after Instant Save rewind
+	if character:FindFirstChildOfClass("ForceField") then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not (humanoid and humanoid.Health > 0) then
+		return
+	end
+	local player = Players:GetPlayerFromCharacter(character)
+	humanoid.Health = 0
+	if player and root and root:IsA("BasePart") then
+		Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position)
+	end
+end
+
 local function createArchitecturalPart(
 	name: string,
 	size: Vector3,
@@ -298,36 +315,17 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			Enum.Material.Neon,
 			parent
 		)
+		part.CanCollide = false
 		table.insert(spinningBeams, {
 			Part = part,
 			Pivot = cf,
 			Speed = def.SpinSpeed or 1.4,
 		})
 
-		local hitDebounce: { [Player]: number } = {}
 		part.Touched:Connect(function(hit: BasePart)
 			local character = hit.Parent
-			if not character then
-				return
-			end
-			local player = Players:GetPlayerFromCharacter(character)
-			if not player then
-				return
-			end
-			local now = os.clock()
-			if hitDebounce[player] and (now - hitDebounce[player]) < 0.55 then
-				return
-			end
-			local root = character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				hitDebounce[player] = now
-				local pushDir = (root.Position - part.Position)
-				local flatDir = Vector3.new(pushDir.X, 0, pushDir.Z)
-				if flatDir.Magnitude < 0.1 then
-					flatDir = Vector3.new(1, 0, 0)
-				end
-				local knockback = flatDir.Unit * 42 + Vector3.new(0, 18, 0)
-				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position, knockback)
+			if character and character:IsA("Model") and Players:GetPlayerFromCharacter(character) then
+				eliminateCharacter(character)
 			end
 		end)
 	elseif def.Kind == "DisappearingTile" then
@@ -392,6 +390,7 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			parent
 		)
 		bob.Shape = Enum.PartType.Ball
+		bob.CanCollide = false
 
 		table.insert(pendulums, {
 			Pivot = cf,
@@ -402,30 +401,10 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			Rod = rod,
 		})
 
-		local hitDebounce: { [Player]: number } = {}
 		bob.Touched:Connect(function(hit: BasePart)
 			local character = hit.Parent
-			if not character then
-				return
-			end
-			local player = Players:GetPlayerFromCharacter(character)
-			if not player then
-				return
-			end
-			local now = os.clock()
-			if hitDebounce[player] and (now - hitDebounce[player]) < 0.6 then
-				return
-			end
-			local root = character:FindFirstChild("HumanoidRootPart")
-			if root and root:IsA("BasePart") then
-				hitDebounce[player] = now
-				local dir = (root.Position - bob.Position)
-				local flat = Vector3.new(dir.X, 0, dir.Z)
-				if flat.Magnitude < 0.1 then
-					flat = Vector3.new(1, 0, 0)
-				end
-				local knockback = flat.Unit * 48 + Vector3.new(0, 20, 0)
-				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "HitHazard", root.Position, knockback)
+			if character and character:IsA("Model") and Players:GetPlayerFromCharacter(character) then
+				eliminateCharacter(character)
 			end
 		end)
 	elseif def.Kind == "WindZone" then
@@ -1006,7 +985,7 @@ function TowerService.Start()
 			end
 		end
 
-		-- Animate spinning sweeper beams
+		-- Animate spinning sweeper lasers + guaranteed spatial kill check (Anchored CFrame moves can skip .Touched)
 		for _, sb in ipairs(spinningBeams) do
 			if sb.Part.Parent then
 				sb.Part.CFrame = sb.Pivot * CFrame.Angles(0, elapsed * sb.Speed, 0)
@@ -1020,6 +999,42 @@ function TowerService.Start()
 				local swingCF = pend.Pivot * CFrame.Angles(0, 0, angle)
 				pend.Rod.CFrame = swingCF * CFrame.new(0, -pend.ArmLength * 0.5, 0)
 				pend.Bob.CFrame = swingCF * CFrame.new(0, -pend.ArmLength, 0)
+			end
+		end
+
+		-- Guaranteed spatial overlap check for lethal lasers & pendulums against every alive player
+		for player in pairs(playerStates) do
+			local character = player.Character
+			if not character or character:FindFirstChildOfClass("ForceField") then
+				continue
+			end
+			local root = character:FindFirstChild("HumanoidRootPart")
+			local humanoid = character:FindFirstChildOfClass("Humanoid")
+			if not (root and root:IsA("BasePart") and humanoid and humanoid.Health > 0) then
+				continue
+			end
+
+			for _, sb in ipairs(spinningBeams) do
+				if sb.Part.Parent and (sb.Part.Position - root.Position).Magnitude < 16 then
+					local rel = sb.Part.CFrame:PointToObjectSpace(root.Position)
+					local half = sb.Part.Size * 0.5 + Vector3.new(1.1, 2.2, 1.1)
+					if math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z then
+						eliminateCharacter(character)
+						break
+					end
+				end
+			end
+
+			if humanoid.Health > 0 then
+				for _, pend in ipairs(pendulums) do
+					if
+						pend.Bob.Parent
+						and (pend.Bob.Position - root.Position).Magnitude <= (pend.Bob.Size.X * 0.5 + 1.8)
+					then
+						eliminateCharacter(character)
+						break
+					end
+				end
 			end
 		end
 
