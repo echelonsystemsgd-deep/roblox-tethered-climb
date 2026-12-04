@@ -28,6 +28,8 @@ export type PlayerTowerState = {
 	Coins: number,
 	HighestMeters: number,
 	LastSafeCFrame: CFrame,
+	RewindTargetCFrame: CFrame?,
+	RewindExpiresAt: number,
 	LastBounceTime: number,
 	FallNotified: boolean,
 	RunStartTime: number,
@@ -718,11 +720,20 @@ function TowerService.RewindPlayerToSafe(player: Player): boolean
 		return false
 	end
 
+	-- Use the locked high-altitude fall origin so touching the ground before clicking Save never overwrites it!
+	local targetCF = if state.RewindTargetCFrame and os.clock() <= state.RewindExpiresAt
+		then state.RewindTargetCFrame
+		else state.LastSafeCFrame
+	local destCF = targetCF * CFrame.new(0, 2.5, 0)
+
 	if teleportGraceCallback then
 		teleportGraceCallback(player, 2.5)
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
-	root.CFrame = state.LastSafeCFrame * CFrame.new(0, 2, 0)
+	character:PivotTo(destCF)
+	state.LastSafeCFrame = targetCF
+	state.RewindTargetCFrame = nil
+	state.RewindExpiresAt = 0
 	state.FallNotified = false
 
 	-- 1.5s protection forcefield on rewind
@@ -735,7 +746,8 @@ function TowerService.RewindPlayerToSafe(player: Player): boolean
 		end
 	end)
 
-	Net.GetEvent("PlayJuiceEvent"):FireClient(player, "Checkpoint", state.Stage, 0, "Rewound!")
+	-- Tell client to zero velocity immediately on client-owned HumanoidRootPart
+	Net.GetEvent("PlayJuiceEvent"):FireClient(player, "Rewind", destCF)
 	return true
 end
 
@@ -872,6 +884,8 @@ local function onPlayerAdded(player: Player)
 		Coins = 0,
 		HighestMeters = 0,
 		LastSafeCFrame = checkpointCFrames[0] or CFrame.new(34, GameConfig.Tower.BaseY + 4, -12),
+		RewindTargetCFrame = nil,
+		RewindExpiresAt = 0,
 		LastBounceTime = 0,
 		FallNotified = false,
 		RunStartTime = os.clock(),
@@ -1072,6 +1086,9 @@ function TowerService.Start()
 				and (state.LastSafeCFrame.Position.Y - root.Position.Y) > GameConfig.Tower.FallSaveTriggerStuds
 			then
 				state.FallNotified = true
+				-- Lock the high ledge CFrame for 6s so hitting the ground during the 4s Save prompt never overwrites it
+				state.RewindTargetCFrame = state.LastSafeCFrame
+				state.RewindExpiresAt = os.clock() + 6.0
 				Net.GetEvent("PlayJuiceEvent"):FireClient(player, "BigFall", meters)
 				if midFallCallback then
 					midFallCallback(player, meters)

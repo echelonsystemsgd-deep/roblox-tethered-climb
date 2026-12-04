@@ -102,6 +102,15 @@ function SoundAndJuiceController.Start()
 			end
 			spawnBurst(pos, GameConfig.Colors.DangerRed, 18)
 			triggerCameraShake(0.55)
+		elseif eventKind == "Rewind" then
+			if character and root and root:IsA("BasePart") then
+				root.AssemblyLinearVelocity = Vector3.zero
+				if typeof(arg1) == "CFrame" then
+					character:PivotTo(arg1)
+				end
+			end
+			spawnBurst(pos, GameConfig.Colors.ChampagneGold, 28)
+			triggerCameraShake(0.24)
 		elseif eventKind == "TetherLinked" then
 			spawnBurst(pos, GameConfig.Colors.SoftAmethyst, 18)
 			triggerCameraShake(0.18)

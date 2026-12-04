@@ -377,7 +377,11 @@ local function buildUi()
 
 	dBtn.Activated:Connect(function()
 		save.Visible = false
-		Net.GetEvent("RequestBuyProduct"):FireServer("DUO_RESCUE")
+		if dBtn.Text:find("DUO RESCUE") then
+			Net.GetEvent("RequestBuyProduct"):FireServer("DUO_RESCUE")
+		else
+			Net.GetEvent("RequestBuyProduct"):FireServer("SAVE_TOKEN_PACK_3")
+		end
 	end)
 
 	local timerBg = Instance.new("Frame")
@@ -695,8 +699,16 @@ function MonetizationUiController.Start()
 			primarySaveBtn.Text = `INSTANT SAVE ({Products.DevProducts.INSTANT_SAVE.PriceRobux} R$)`
 		end
 
-		duoRescueBtn.Visible = payload.ShowDuoRescue
-		saveOverlay.Size = if payload.ShowDuoRescue then UDim2.fromOffset(340, 126) else UDim2.fromOffset(340, 92)
+		if payload.ShowDuoRescue then
+			duoRescueBtn.Text = `DUO RESCUE — SAVE BOTH ({Products.DevProducts.DUO_RESCUE.PriceRobux} R$)`
+			duoRescueBtn.Visible = true
+		elseif not currentSaveUseFreeToken then
+			duoRescueBtn.Text = `BUY 3x SAVE TOKENS ({Products.DevProducts.SAVE_TOKEN_PACK_3.PriceRobux} R$)`
+			duoRescueBtn.Visible = true
+		else
+			duoRescueBtn.Visible = false
+		end
+		saveOverlay.Size = if duoRescueBtn.Visible then UDim2.fromOffset(340, 126) else UDim2.fromOffset(340, 92)
 		saveOverlay.Visible = true
 
 		saveProgressFill.Size = UDim2.fromScale(1, 1)
