@@ -380,7 +380,7 @@ local function buildUi()
 		save.Visible = false
 		if dBtn.Text:find("DUO RESCUE") then
 			Net.GetEvent("RequestBuyProduct"):FireServer("DUO_RESCUE")
-		else
+		elseif Products.DevProducts.SAVE_TOKEN_PACK_3.ProductId > 0 then
 			Net.GetEvent("RequestBuyProduct"):FireServer("SAVE_TOKEN_PACK_3")
 		end
 	end)
@@ -549,9 +549,15 @@ local function buildUi()
 		},
 		{
 			Kind = "Product",
-			Key = "SAVE_TOKEN_PACK_3",
-			Badge = "EMERGENCY PACK",
+			Key = "HOST_TOURNAMENT",
+			Badge = "LIVE COMPETITION",
 			Accent = GameConfig.Colors.SuccessMint,
+		},
+		{
+			Kind = "Product",
+			Key = "SKIP_STAGE",
+			Badge = "INSTANT ADVANCE",
+			Accent = GameConfig.Colors.ChampagneGold,
 		},
 		{
 			Kind = "Product",
@@ -727,7 +733,7 @@ function MonetizationUiController.Start()
 		if payload.ShowDuoRescue then
 			duoRescueBtn.Text = `DUO RESCUE — SAVE BOTH ({Products.DevProducts.DUO_RESCUE.PriceRobux} R$)`
 			duoRescueBtn.Visible = true
-		elseif not currentSaveUseFreeToken then
+		elseif not currentSaveUseFreeToken and Products.DevProducts.SAVE_TOKEN_PACK_3.ProductId > 0 then
 			duoRescueBtn.Text = `BUY 3x SAVE TOKENS ({Products.DevProducts.SAVE_TOKEN_PACK_3.PriceRobux} R$)`
 			duoRescueBtn.Visible = true
 		else

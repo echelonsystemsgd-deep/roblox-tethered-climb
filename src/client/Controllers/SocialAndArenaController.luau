@@ -307,11 +307,11 @@ local function buildUi()
 	instantClanBtn.Font = Enum.Font.GothamBold
 	instantClanBtn.TextColor3 = GameConfig.Colors.ChampagneGold
 	instantClanBtn.TextSize = 11
-	instantClanBtn.Text = "INSTANT CLAN CHARTER (149 R$)"
+	instantClanBtn.Text = "5,000 COINS VAULT (349 R$)"
 	instantClanBtn.Parent = clanPanel
 	styleBox(instantClanBtn, GameConfig.Colors.ChampagneGold, 5)
 	instantClanBtn.Activated:Connect(function()
-		Net.GetEvent("RequestBuyProduct"):FireServer("CREATE_CLAN")
+		Net.GetEvent("RequestBuyProduct"):FireServer("COINS_5000")
 	end)
 
 	local hostTourneyBtn = Instance.new("TextButton")
