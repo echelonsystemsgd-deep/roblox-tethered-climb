@@ -92,19 +92,12 @@ local function buildStage(stageNum: number): StageDef
 				IsAccent = true,
 			})
 		else
+			-- Keep Step 5 clean & laser-free so lasers NEVER clip into the next Checkpoint pad!
 			table.insert(obstacles, {
-				Kind = "StaticLedge",
+				Kind = "WraparoundWall",
 				Position = spiralPos(angle, y, radiusJitter),
-				Size = Vector3.new(9.5, 1.8, 9.5),
+				Size = Vector3.new(9, 1.8, 9),
 				RotationY = -angle,
-			})
-			table.insert(obstacles, {
-				Kind = "SpinningBeam",
-				Position = spiralPos(angle, y + 2.5, radiusJitter),
-				Size = Vector3.new(12, 1.2, 1.2),
-				SpinSpeed = 2.2,
-				BeamLength = 12,
-				IsAccent = true,
 			})
 		end
 	end

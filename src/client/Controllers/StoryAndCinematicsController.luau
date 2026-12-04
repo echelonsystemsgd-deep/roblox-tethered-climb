@@ -119,10 +119,16 @@ local function showStageClearPopup(stageNum: number, coinsEarned: number, title:
 		if not stagePopup then
 			return
 		end
-		TweenService:Create(stagePopup, TweenInfo.new(0.35), {
+		local fadeOut = TweenService:Create(stagePopup, TweenInfo.new(0.35), {
 			TextTransparency = 1,
 			BackgroundTransparency = 1,
-		}):Play()
+		})
+		fadeOut:Play()
+		fadeOut.Completed:Connect(function()
+			if stagePopup and stagePopup.BackgroundTransparency >= 0.95 then
+				stagePopup.Visible = false
+			end
+		end)
 	end)
 end
 

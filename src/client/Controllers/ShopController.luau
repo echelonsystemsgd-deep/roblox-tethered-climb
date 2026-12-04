@@ -517,6 +517,7 @@ local function buildUi()
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TetheredShopUi"
+	gui.DisplayOrder = 25
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
