@@ -622,7 +622,7 @@ local function buildUi()
 	closeBtn.Font = Enum.Font.GothamBold
 	closeBtn.TextColor3 = GameConfig.Colors.CrispWhite
 	closeBtn.TextSize = 16
-	closeBtn.Text = "✕"
+	closeBtn.Text = "X"
 	closeBtn.Parent = modal
 	styleBox(closeBtn, GameConfig.Colors.SoftAmethyst, 6, 0.35)
 	wireHover(closeBtn, GameConfig.Colors.MidnightPurple, GameConfig.Colors.DangerRed)
