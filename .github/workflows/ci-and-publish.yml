@@ -1,0 +1,57 @@
+name: CI & Roblox Open Cloud Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      versionType:
+        description: "Roblox Place Version Type (Saved = staging, Published = live)"
+        required: true
+        default: "Saved"
+        type: choice
+        options:
+          - Saved
+          - Published
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Rokit & Toolchain (Rojo, StyLua, Selene)
+        uses: rojo-rbx/setup-rokit@v0.1.2
+
+      - name: Check Luau Formatting (StyLua)
+        run: stylua --check src/
+
+      - name: Lint Luau (Selene)
+        run: selene src/
+
+      - name: Build Place File (Rojo)
+        run: |
+          mkdir -p build
+          rojo build default.project.json -o build/tethered.rbxl
+
+      - name: Publish via Roblox Open Cloud API
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+        run: |
+          if [ -z "$ROBLOX_OPEN_CLOUD_API_KEY" ] || [ -z "$ROBLOX_UNIVERSE_ID" ] || [ -z "$ROBLOX_PLACE_ID" ]; then
+            echo "Missing Open Cloud GitHub Secrets!"
+            exit 1
+          fi
+          curl --fail-with-body -X POST \
+            "https://apis.roblox.com/universes/v1/${ROBLOX_UNIVERSE_ID}/places/${ROBLOX_PLACE_ID}/versions?versionType=${{ inputs.versionType }}" \
+            -H "x-api-key: ${ROBLOX_OPEN_CLOUD_API_KEY}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary "@build/tethered.rbxl"
+          echo ""
+          echo "Published successfully!"
