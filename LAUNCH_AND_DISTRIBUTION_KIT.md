@@ -8,13 +8,50 @@
 
 ## 1. Creator Hub Go-Live Checklist (15 Minutes Total)
 
-### A. Roblox Studio Experience Settings
-1. **Avatar Rig:** `File -> Avatar Settings -> Avatar Type -> R6 -> Save`.
-2. **DataStore & Leaderboard API:** `File -> Experience Settings -> Security -> Allow Studio Access to API Services -> ON`.
-3. **2-Player QA Test:** `Test tab -> Local Server (2 Players) -> Start` -> click `FIND PARTNER`, verify elastic rope swing, hold **`E`** to catch a falling partner, and verify **DUO RESCUE** prompt triggers when both fall.
-4. **Private Servers:** In Creator Hub -> **TETHERED -> Audience -> Access Settings**, enable **Private Servers** at **`100 R$/mo`** (built for YouTubers & friend groups).
+### A. Roblox Studio & Creator Hub Experience Settings
+1. **Avatar Rig:** `File -> Avatar Settings -> Avatar Type -> R15 -> Save` *(unlocks procedural Anchor Brace, Mid-Air Dangle, Dynamic Turn Lean, and Emotes — matching our 3 dressed R15 Courtyard NPCs)*.
+2. **Spatial Voice Chat:** Creator Hub -> **TETHERED -> Audience -> Communication -> Enable Microphone -> ON**.
+3. **DataStore & Leaderboard API:** `File -> Experience Settings -> Security -> Allow Studio Access to API Services -> ON`.
+4. **2-Player QA Test:** `Test tab -> Local Server (2 Players) -> Start` -> click `FIND PARTNER`, verify elastic rope swing, hold **`E`** to catch a falling partner, and verify **DUO RESCUE** prompt triggers when both fall.
+5. **Private Servers:** Creator Hub -> **TETHERED -> Audience -> Access Settings -> Private Servers -> `100 R$/mo`**.
 
-### B. Create Monetization Items in Creator Hub & Paste IDs into `src/shared/Config/Products.luau`
+### B. Copy-Paste Roblox Storefront Listing (Title, Description & Metadata)
+
+**Recommended Title (A/B Testable):**
+```text
+TETHERED ⛓️ [2-PLAYER CLIMB]
+```
+
+**Copy-Paste Game Description (Optimized for Roblox Discover & Mobile):**
+```text
+⛓️ HOLD ON — OR FALL 500 METERS TOGETHER.
+
+Climb 50 escalating Difficulty Chart stages (0m → 500m) SOLO or bound to a friend with an elastic energy tether!
+
+🔥 HOW TO PLAY:
+• Click any climber or press FIND PARTNER to link an elastic rope.
+• Hold [E] (or ANCHOR on Mobile) to lock your boots and catch your dangling partner mid-air!
+• Miss the catch and momentum yanks BOTH of you straight back to 0m.
+• Press [LEFT SHIFT] for instant built-in Shift Lock.
+
+🏆 FEATURES:
+• 50 Unique Stages across 5 Cosmic Zones (Obsidian Foundry → Champagne Gold Summit)
+• +25% Coins & Exclusive Duo Crown when tethered with a Roblox Friend
+• Climbing Clans (+10% Clan Coin Aura & Overhead Tags)
+• Live 1v1 Friend Duels & 15-Minute Sovereign Rush Server Tournaments
+• Custom Rope Skins, Trails, Auras, Climber Gear, Emotes & Titles
+• Spatial Voice Chat supported — hear your friend scream all the way down!
+
+🎁 LAUNCH CODE: Redeem code "MERCIAN" inside Customize & Rewards for +250 FREE COINS!
+👍 Like & Favorite the game for weekly Friday 10-stage tower expansions!
+```
+
+**Creator Hub Metadata:**
+- **Genre:** `Obby & Platformer` → Subgenre: `Tower Obby`
+- **Age Rating:** `Minimal / All Ages`
+- **Devices:** Desktop, Phone, Tablet, Console (all enabled)
+
+### C. Create Monetization Items in Creator Hub & Paste IDs into `src/shared/Config/Products.luau`
 
 **Developer Products (`Creator Hub -> Monetization -> Developer Products`):**
 | Product Key in `Products.luau` | Display Name | Price |
@@ -25,8 +62,15 @@
 | `STARTER_PACK` | Starter Climb Pack | `79 R$` |
 | `SAVE_TOKEN_PACK_3` | 3x Instant Save Pack | `99 R$` |
 | `SERVER_LOW_GRAVITY` | Server Low Gravity (3m) | `99 R$` |
+| `HOST_TOURNAMENT` | Host 2x Jackpot Tournament | `99 R$` |
 | `SERVER_DOUBLE_COINS` | Server 2x Coins (10m) | `129 R$` |
+| `CREATE_CLAN` | Instant Clan Charter | `149 R$` |
+| `CLAN_SLOT_EXPANSION` | Clan Capacity +10 Slots | `79 R$` |
 | `MYTHIC_TETHER_BUNDLE` | Mythic Tether Bundle | `499 R$` |
+| `COINS_500` | 500 Coins Pouch | `49 R$` |
+| `COINS_1500` | 1,500 Coins Chest | `129 R$` |
+| `COINS_5000` | 5,000 Coins Vault | `349 R$` |
+| `COINS_15000` | 15,000 Sovereign Hoard | `799 R$` |
 
 **Game Passes (`Creator Hub -> Monetization -> Passes`):**
 | Pass Key in `Products.luau` | Display Name | Price |
@@ -57,8 +101,18 @@ Run all 3 variants in Roblox Creator Hub's built-in **Thumbnail Personalization 
 - **Color Palette:** Deep Obsidian (`#0A0812`), electric Soft Amethyst (`#B794F6`), radiant Champagne Gold (`#D4AF37`).
 
 ### Variant C — "500m Summit Sovereign" (Status & Aspiration — Best for 1:1 Game Icon)
-- **Composition (1:1 Square Icon):** Clean, unmistakable silhouette at small mobile sizes. Two R6 avatars connected by a bright diagonal **Gold-Amethyst glowing rope** climbing a sharp obsidian monolith toward a radiant floating **Champagne Gold Crown**.
+- **Composition (1:1 Square Icon):** Clean, unmistakable silhouette at small mobile sizes. Two R15 avatars connected by a bright diagonal **Gold-Amethyst glowing rope** climbing a sharp obsidian monolith against a deep cosmic starlit night sky toward a radiant floating **Champagne Gold Crown**.
 - **Rule:** Maximum contrast, zero tiny text, instantly readable at `150×150px` on a phone screen.
+
+### Ready-to-Use AI / 3D Render Prompts (Midjourney / Imagen / Blender Reference)
+- **Thumbnail A Prompt (16:9):**
+  > `3D stylized Roblox R15 game thumbnail, extreme vertigo top-down angle looking down a colossal dark obsidian and champagne-gold architectural sky tower into a deep cosmic midnight-purple starlit nebula 480 meters below, vertical violet aurora light beams in the sky, foreground character bracing boots inside a glowing gold anchor ring holding a taut sparkling amethyst-and-gold energy rope, second character dangling hilariously over the abyss below, ultra-sharp PBR lighting, dramatic rim light, high contrast, zero clutter, 16:9`
+- **Square Game Icon Prompt (1:1):**
+  > `Minimalist high-contrast 3D game icon for a Roblox sky-tower climb game, two stylized dark-luxury Roblox characters linked by a glowing diagonal champagne-gold and soft-amethyst energy tether climbing a sharp obsidian spire toward a luminous floating gold crown, deep cosmic starlit obsidian background (#0A0812), bold silhouette readable at small icon size, studio rim lighting, no text, 1:1`
+- **Game Pass Icon Style Guide (512×512):**
+  - **VIP Crown (`349 R$`):** Floating 3D brushed Champagne Gold Crown over a deep obsidian hexagon with soft amethyst aura sparks.
+  - **Checkpoint Lock (`249 R$`):** Sleek obsidian-and-gold architectural padlock glowing with soft amethyst light above a gilded checkpoint pad.
+  - **Gravity & Speed Coil (`199 R$`):** Twin interlocking glowing amethyst & gold energy coils radiating upward motion trails on `#0A0812` obsidian.
 
 ---
 
