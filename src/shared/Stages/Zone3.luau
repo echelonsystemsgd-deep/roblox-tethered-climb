@@ -101,10 +101,11 @@ local function buildStage(stageNum: number): StageDef
 			})
 		else
 			table.insert(obstacles, {
-				Kind = "StaticLedge",
+				Kind = "Headhitter",
 				Position = spiralPos(angle, y, radiusJitter),
-				Size = Vector3.new(8, 2, 8),
+				Size = Vector3.new(8.5, 2, 8.5),
 				RotationY = -angle,
+				IsAccent = true,
 			})
 		end
 	end

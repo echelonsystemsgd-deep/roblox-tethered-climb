@@ -34,6 +34,18 @@ export type RemoteName =
 	| "RequestPrestige"
 	| "RetentionStateSync"
 	| "OpenWardenStory"
+	| "OpenSocialArena"
+	| "OpenShopModal"
+	| "CreateClan"
+	| "JoinClan"
+	| "LeaveClan"
+	| "ClanStateSync"
+	| "ChallengeDuel"
+	| "RespondDuel"
+	| "CompetitionStateSync"
+	| "PlayEmote"
+	| "ChallengeCompleted"
+	| "TogglePureSkill"
 
 local REMOTE_NAMES: { RemoteName } = {
 	"RequestTether",
@@ -64,6 +76,18 @@ local REMOTE_NAMES: { RemoteName } = {
 	"RequestPrestige",
 	"RetentionStateSync",
 	"OpenWardenStory",
+	"OpenSocialArena",
+	"OpenShopModal",
+	"CreateClan",
+	"JoinClan",
+	"LeaveClan",
+	"ClanStateSync",
+	"ChallengeDuel",
+	"RespondDuel",
+	"CompetitionStateSync",
+	"PlayEmote",
+	"ChallengeCompleted",
+	"TogglePureSkill",
 }
 
 local Net = {}

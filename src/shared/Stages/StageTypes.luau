@@ -10,6 +10,9 @@ export type ObstacleKind =
 	| "WindZone"
 	| "IceLedge"
 	| "DuoSwitchBridge"
+	| "WraparoundWall"
+	| "Headhitter"
+	| "TrussClimb"
 
 export type ObstacleDef = {
 	Kind: ObstacleKind,

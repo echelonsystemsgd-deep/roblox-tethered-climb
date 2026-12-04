@@ -89,12 +89,23 @@ local function buildStage(stageNum: number): StageDef
 				IsAccent = true,
 			})
 		else
-			table.insert(obstacles, {
-				Kind = "StaticLedge",
-				Position = spiralPos(angle, y, radiusJitter),
-				Size = Vector3.new(8.5, 2, 8.5),
-				RotationY = -angle,
-			})
+			-- True DCO skill variety: Wraparound walls on even stages, Truss climbs on odd stages!
+			if stageNum % 2 == 0 then
+				table.insert(obstacles, {
+					Kind = "WraparoundWall",
+					Position = spiralPos(angle, y, radiusJitter),
+					Size = Vector3.new(9, 2, 9),
+					RotationY = -angle,
+					IsAccent = true,
+				})
+			else
+				table.insert(obstacles, {
+					Kind = "StaticLedge",
+					Position = spiralPos(angle, y, radiusJitter),
+					Size = Vector3.new(8.5, 2, 8.5),
+					RotationY = -angle,
+				})
+			end
 		end
 	end
 

@@ -296,11 +296,11 @@ local function buildUi()
 		Net.GetEvent("RequestBuyProduct"):FireServer("SKIP_STAGE")
 	end)
 
-	-- Optional Gravity Coil toggle button (visible when owned, cleanly below Shop button)
+	-- Optional Gravity Coil toggle button (visible when owned, cleanly below Clans & Duels button)
 	local coilBtn = Instance.new("TextButton")
 	coilBtn.Name = "CoilToggleBtn"
 	coilBtn.AnchorPoint = Vector2.new(0, 0.5)
-	coilBtn.Position = UDim2.new(0, 16, 0.5, 188)
+	coilBtn.Position = UDim2.new(0, 16, 0.5, 230)
 	coilBtn.Size = UDim2.fromOffset(232, 32)
 	coilBtn.BackgroundColor3 = GameConfig.Colors.MidnightPurple
 	coilBtn.Font = Enum.Font.GothamBold

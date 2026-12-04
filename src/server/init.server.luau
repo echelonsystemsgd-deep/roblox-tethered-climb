@@ -15,8 +15,10 @@ local LeaderboardService = require(Services.LeaderboardService)
 local AntiExploitService = require(Services.AntiExploitService)
 local ShopAndRetentionService = require(Services.ShopAndRetentionService)
 local WorldAndStoryService = require(Services.WorldAndStoryService)
+local ClanService = require(Services.ClanService)
+local CompetitionService = require(Services.CompetitionService)
 
--- Deterministic Server Bootstrap: Net -> Init() -> Wire -> Start()
+-- Deterministic V2 Server Bootstrap: Net -> Init() -> Wire -> Start()
 Net.Init()
 DataService.Init()
 AnalyticsService.Init()
@@ -27,6 +29,8 @@ LeaderboardService.Init()
 AntiExploitService.Init()
 ShopAndRetentionService.Init()
 WorldAndStoryService.Init()
+ClanService.Init()
+CompetitionService.Init()
 
 -- Cross-service wiring (zero circular dependencies)
 TowerService.SetCoinMultiplierProvider(function(player: Player): number
@@ -67,6 +71,14 @@ MonetizationService.SetTowerHooks({
 		return partner ~= nil and TowerService.IsPlayerFalling(partner)
 	end,
 	OnCosmeticsGranted = ShopAndRetentionService.RefreshPlayer,
+	OnHostTournament = function(player: Player)
+		CompetitionService.StartTournament(player.DisplayName, 2)
+	end,
+	OnCreateClanInstant = function(player: Player)
+		local tag = string.upper(string.sub(string.gsub(player.Name, "[^%a%d]", ""), 1, 4))
+		ClanService.CreateClanFree(player, tag, `{player.DisplayName}'s Crew`)
+	end,
+	HasClanBonus = ClanService.HasClanBonus,
 })
 
 AntiExploitService.SetHooks({
@@ -82,6 +94,15 @@ ShopAndRetentionService.SetHooks({
 	OnRopeSkinChanged = TetherService.ApplyRopeSkin,
 })
 
+ClanService.SetHooks({
+	SyncCoinsToTower = TowerService.SyncCoins,
+	RefreshOverhead = ShopAndRetentionService.RefreshPlayer,
+})
+
+CompetitionService.SetHooks({
+	SyncCoinsToTower = TowerService.SyncCoins,
+})
+
 DataService.Start()
 AnalyticsService.Start()
 TowerService.Start()
@@ -91,7 +112,9 @@ LeaderboardService.Start()
 AntiExploitService.Start()
 ShopAndRetentionService.Start()
 WorldAndStoryService.Start()
+ClanService.Start()
+CompetitionService.Start()
 
 print(
-	"[TETHERED] Server initialized cleanly (50 Stages, Animated World & Warden NPC, Leaderboards, Shop, Anti-Exploit)."
+	"[TETHERED] Server V2 AAA initialized cleanly (50 DCO Stages, R15 NPCs & Sky Ghosts, Clans, Tournaments, Gear, Anti-Exploit)."
 )

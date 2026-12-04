@@ -74,6 +74,27 @@ local Products = {
 			PriceRobux = 499,
 			Description = "Exclusive Lightning & Molten Gold Rope Skins + Void Aura + 5 Instant Save Tokens.",
 		},
+		HOST_TOURNAMENT = {
+			Key = "HOST_TOURNAMENT",
+			ProductId = 0,
+			DisplayName = "Host 2x Jackpot Tournament",
+			PriceRobux = 99,
+			Description = "Instantly launch a 5-minute Sovereign Rush competition for the entire server with 2x Coin prizes!",
+		},
+		CREATE_CLAN = {
+			Key = "CREATE_CLAN",
+			ProductId = 0,
+			DisplayName = "Instant Clan Charter",
+			PriceRobux = 149,
+			Description = "Found your own Climbing Clan immediately with a custom 4-letter Tag and +10% Clan Coin Aura.",
+		},
+		CLAN_SLOT_EXPANSION = {
+			Key = "CLAN_SLOT_EXPANSION",
+			ProductId = 0,
+			DisplayName = "Clan Capacity +10 Slots",
+			PriceRobux = 79,
+			Description = "Expand your Climbing Clan roster by +10 members to dominate the Weekly Clan Leaderboard.",
+		},
 	} :: { [string]: DevProductInfo },
 
 	GamePasses = {

@@ -39,21 +39,15 @@ local function applyCharacterCosmetics(player: Player, character: Model)
 	end
 
 	-- Clean existing cosmetic VFX
-	local oldTrail = root:FindFirstChild("TetheredTrail")
-	if oldTrail then
-		oldTrail:Destroy()
+	for _, name in ipairs({ "TetheredTrail", "TrailAtt0", "TrailAtt1", "TetheredAura" }) do
+		local old = root:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
 	end
-	local oldAtt0 = root:FindFirstChild("TrailAtt0")
-	if oldAtt0 then
-		oldAtt0:Destroy()
-	end
-	local oldAtt1 = root:FindFirstChild("TrailAtt1")
-	if oldAtt1 then
-		oldAtt1:Destroy()
-	end
-	local oldAura = root:FindFirstChild("TetheredAura")
-	if oldAura then
-		oldAura:Destroy()
+	local oldTitle = character:FindFirstChild("OverheadTitleGui")
+	if oldTitle then
+		oldTitle:Destroy()
 	end
 
 	-- Apply equipped Trail
@@ -103,6 +97,47 @@ local function applyCharacterCosmetics(player: Player, character: Model)
 			emitter.LightEmission = 0.8
 			emitter.Parent = root
 		end
+	end
+
+	-- Apply Overhead Clan Tag + Equipped Title
+	local head = character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local parts: { string } = {}
+		if profile.ClanTag and profile.ClanTag ~= "" then
+			table.insert(parts, `[{profile.ClanTag}]`)
+		end
+		if profile.Equipped.Title then
+			local titleItem = Cosmetics.GetItemById(profile.Equipped.Title)
+			if titleItem then
+				table.insert(parts, titleItem.Name)
+			end
+		end
+		if #parts > 0 then
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "OverheadTitleGui"
+			gui.Size = UDim2.fromOffset(220, 30)
+			gui.StudsOffset = Vector3.new(0, 2.5, 0)
+			gui.MaxDistance = 75
+			gui.Adornee = head
+			gui.Parent = character
+
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.fromScale(1, 1)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextColor3 = Color3.fromRGB(212, 175, 55)
+			lbl.TextStrokeTransparency = 0.25
+			lbl.TextScaled = true
+			lbl.Text = table.concat(parts, " ")
+			lbl.Parent = gui
+		end
+	end
+
+	-- Apply functional Climber Gear (Kinetic Reel +3 JumpPower)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid and profile.Equipped.Gear == "Gear_KineticReel" then
+		humanoid.UseJumpPower = true
+		humanoid.JumpPower = math.max(humanoid.JumpPower, 59)
 	end
 end
 
@@ -187,7 +222,7 @@ local function onBuyOrEquipCosmetic(player: Player, itemId: unknown)
 		Net.GetEvent("ToastNotification"):FireClient(player, `Unlocked {item.Name}!`, "Success")
 	end
 
-	-- Equip
+	-- Equip or Play Emote
 	if item.Category == "Trail" then
 		profile.Equipped.Trail = item.Id
 	elseif item.Category == "RopeSkin" then
@@ -197,6 +232,12 @@ local function onBuyOrEquipCosmetic(player: Player, itemId: unknown)
 		end
 	elseif item.Category == "Aura" then
 		profile.Equipped.Aura = item.Id
+	elseif item.Category == "Gear" then
+		profile.Equipped.Gear = item.Id
+	elseif item.Category == "Title" then
+		profile.Equipped.Title = item.Id
+	elseif item.Category == "Emote" then
+		Net.GetEvent("PlayEmote"):FireClient(player, item.Id)
 	end
 
 	if player.Character then
@@ -324,8 +365,7 @@ local function onRedeemCreatorCode(player: Player, rawCode: unknown)
 	if not profile then
 		return
 	end
-	local redeemed = profile.OwnedCosmetics[`__code_{code}`]
-	if redeemed then
+	if profile.OwnedCosmetics[`__code_{code}`] then
 		Net.GetEvent("ToastNotification"):FireClient(player, `You already redeemed code {code}!`, "Info")
 		return
 	end

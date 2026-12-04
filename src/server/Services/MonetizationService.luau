@@ -24,6 +24,9 @@ export type TowerHooks = {
 	GetPartner: (Player) -> Player?,
 	IsPartnerFalling: (Player) -> boolean,
 	OnCosmeticsGranted: ((Player) -> ())?,
+	OnHostTournament: ((Player) -> ())?,
+	OnCreateClanInstant: ((Player) -> ())?,
+	HasClanBonus: ((Player) -> boolean)?,
 }
 
 local DEFAULT_GRAVITY = 196.2
@@ -114,6 +117,9 @@ function MonetizationService.GetCoinMultiplier(player: Player, isFriendTethered:
 	end
 	if isFriendTethered then
 		mult *= GameConfig.Tether.FriendCoinMultiplier
+	end
+	if towerHooks and towerHooks.HasClanBonus and towerHooks.HasClanBonus(player) then
+		mult *= 1.1
 	end
 	local profile = DataService.GetProfile(player)
 	if profile and profile.Prestige > 0 then
@@ -222,6 +228,19 @@ local function grantDevProductEffect(player: Player, productKey: string): boolea
 		end
 		Net.GetEvent("ToastNotification")
 			:FireClient(player, "Mythic Tether Bundle unlocked! (+5 Save Tokens + Mythic Skins)", "Success")
+		return true
+	elseif productKey == "HOST_TOURNAMENT" then
+		if towerHooks and towerHooks.OnHostTournament then
+			towerHooks.OnHostTournament(player)
+		end
+		return true
+	elseif productKey == "CREATE_CLAN" then
+		if towerHooks and towerHooks.OnCreateClanInstant then
+			towerHooks.OnCreateClanInstant(player)
+		end
+		return true
+	elseif productKey == "CLAN_SLOT_EXPANSION" then
+		Net.GetEvent("ToastNotification"):FireClient(player, "Clan capacity expanded by +10 slots!", "Success")
 		return true
 	end
 

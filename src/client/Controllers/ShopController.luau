@@ -17,7 +17,7 @@ type RetentionSnapshot = {
 	Prestige: number,
 	Summits: number,
 	OwnedCosmetics: { [string]: boolean },
-	Equipped: { Trail: string?, RopeSkin: string?, Aura: string? },
+	Equipped: { Trail: string?, RopeSkin: string?, Aura: string?, Gear: string?, Title: string? },
 	DailyStreakCount: number,
 	CanClaimDaily: boolean,
 	SessionSeconds: number,
@@ -211,6 +211,8 @@ local function renderCosmeticsTab()
 				(item.Category == "Trail" and state.Equipped.Trail == item.Id)
 				or (item.Category == "RopeSkin" and state.Equipped.RopeSkin == item.Id)
 				or (item.Category == "Aura" and state.Equipped.Aura == item.Id)
+				or (item.Category == "Gear" and state.Equipped.Gear == item.Id)
+				or (item.Category == "Title" and state.Equipped.Title == item.Id)
 			)
 
 		local card = Instance.new("Frame")
@@ -278,7 +280,7 @@ local function renderCosmeticsTab()
 		elseif owned then
 			baseBg = GameConfig.Colors.SoftAmethyst
 			btn.TextColor3 = GameConfig.Colors.Obsidian
-			btn.Text = "EQUIP"
+			btn.Text = if item.Category == "Emote" then "PLAY EMOTE" else "EQUIP"
 		else
 			baseBg = GameConfig.Colors.ChampagneGold
 			btn.TextColor3 = GameConfig.Colors.Obsidian
@@ -719,6 +721,11 @@ function ShopController.Init()
 end
 
 function ShopController.Start()
+	Net.GetEvent("OpenShopModal").OnClientEvent:Connect(function()
+		setModalOpen(true)
+		refreshCurrentTab()
+	end)
+
 	Net.GetEvent("RetentionStateSync").OnClientEvent:Connect(function(snapshot: RetentionSnapshot)
 		latestState = snapshot
 		syncedAtClock = os.clock()

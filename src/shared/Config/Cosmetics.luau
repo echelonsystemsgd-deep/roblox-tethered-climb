@@ -1,6 +1,6 @@
 --!strict
 
-export type CosmeticCategory = "Trail" | "RopeSkin" | "Aura"
+export type CosmeticCategory = "Trail" | "RopeSkin" | "Aura" | "Gear" | "Emote" | "Title"
 
 export type CosmeticItem = {
 	Id: string,
@@ -107,6 +107,75 @@ local Cosmetics = {
 			PrimaryColor = Color3.fromRGB(32, 18, 64),
 			SecondaryColor = Color3.fromRGB(183, 148, 246),
 			Description = "Dark architectural obsidian mist with violet sparks.",
+		},
+
+		-- FUNCTIONAL CLIMBER GEAR (Auto-disabled in Pure Skill speedruns)
+		{
+			Id = "Gear_ChalkGloves",
+			Category = "Gear",
+			Name = "Chalk Grip Gloves",
+			PriceCoins = 300,
+			PrimaryColor = Color3.fromRGB(245, 244, 240),
+			SecondaryColor = Color3.fromRGB(183, 148, 246),
+			Description = "Reduces Zone 4 ice slip & improves landing stability.",
+		},
+		{
+			Id = "Gear_AnchorCapacitor",
+			Category = "Gear",
+			Name = "Anchor Capacitor",
+			PriceCoins = 450,
+			PrimaryColor = Color3.fromRGB(212, 175, 55),
+			SecondaryColor = Color3.fromRGB(110, 231, 183),
+			Description = "Extends maximum ANCHOR catch stamina from 5s to 7.5s.",
+		},
+		{
+			Id = "Gear_KineticReel",
+			Category = "Gear",
+			Name = "Kinetic Rope Reel",
+			PriceCoins = 600,
+			PrimaryColor = Color3.fromRGB(120, 210, 255),
+			SecondaryColor = Color3.fromRGB(212, 175, 55),
+			Description = "Boosts upward jump recovery (+3 JumpPower) when climbing.",
+		},
+
+		-- SOCIAL & VICTORY EMOTES
+		{
+			Id = "Emote_CrownSalute",
+			Category = "Emote",
+			Name = "Crown Salute",
+			PriceCoins = 250,
+			PrimaryColor = Color3.fromRGB(212, 175, 55),
+			SecondaryColor = Color3.fromRGB(245, 224, 152),
+			Description = "Regal victory salute animation at checkpoints & Summit.",
+		},
+		{
+			Id = "Emote_SovereignBow",
+			Category = "Emote",
+			Name = "Sovereign Bow",
+			PriceCoins = 400,
+			PrimaryColor = Color3.fromRGB(183, 148, 246),
+			SecondaryColor = Color3.fromRGB(212, 175, 55),
+			Description = "Dramatic dark-luxury bow after clutching a stage.",
+		},
+
+		-- OVERHEAD TITLES
+		{
+			Id = "Title_Unbroken",
+			Category = "Title",
+			Name = "[UNBROKEN]",
+			PriceCoins = 500,
+			PrimaryColor = Color3.fromRGB(110, 231, 183),
+			SecondaryColor = Color3.fromRGB(245, 244, 240),
+			Description = "Displays [UNBROKEN] overhead title above your avatar.",
+		},
+		{
+			Id = "Title_Sovereign",
+			Category = "Title",
+			Name = "[SOVEREIGN]",
+			PriceCoins = 1200,
+			PrimaryColor = Color3.fromRGB(212, 175, 55),
+			SecondaryColor = Color3.fromRGB(255, 236, 170),
+			Description = "Displays prestigious Champagne Gold [SOVEREIGN] title.",
 		},
 	} :: { CosmeticItem },
 

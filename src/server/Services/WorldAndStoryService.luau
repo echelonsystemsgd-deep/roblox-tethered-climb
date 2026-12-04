@@ -1,5 +1,7 @@
 --!strict
 
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -25,19 +27,37 @@ type HaloRing = {
 	SpinSpeed: number,
 }
 
-type WardenRig = {
-	Torso: BasePart,
-	Head: BasePart,
-	Halo: BasePart,
-	BasePos: Vector3,
-	Facing: Vector3,
+type AnimatedNpc = {
+	Model: Model,
+	Root: BasePart,
+	Halo: BasePart?,
+	BaseCF: CFrame,
+	Phase: number,
+	RightShoulder: Motor6D?,
+	RightShoulderOrigin: CFrame?,
+	Neck: Motor6D?,
+	NeckOrigin: CFrame?,
+}
+
+type SkyGhostClimber = {
+	Model: Model,
+	Radius: number,
+	BaseY: number,
+	HeightSpan: number,
+	AngleOffset: number,
+	Speed: number,
+	LeftShoulder: Motor6D?,
+	RightShoulder: Motor6D?,
+	LeftHip: Motor6D?,
+	RightHip: Motor6D?,
 }
 
 local WorldAndStoryService = {}
 
 local orbitMonoliths: { OrbitMonolith } = {}
 local haloRings: { HaloRing } = {}
-local wardenRig: WardenRig? = nil
+local animatedNpcs: { AnimatedNpc } = {}
+local skyGhosts: { SkyGhostClimber } = {}
 
 local function makePart(
 	name: string,
@@ -62,10 +82,249 @@ local function makePart(
 	return p
 end
 
-local function buildAscensionArchAndBraziers(root: Folder)
+local function createStylizedR15Character(
+	name: string,
+	torsoColor: Color3,
+	accentColor: Color3,
+	isHologram: boolean
+): Model?
+	local desc = Instance.new("HumanoidDescription")
+	desc.HeadColor = if isHologram then accentColor else Color3.fromRGB(36, 28, 54)
+	desc.TorsoColor = torsoColor
+	desc.LeftArmColor = torsoColor
+	desc.RightArmColor = torsoColor
+	desc.LeftLegColor = Color3.fromRGB(16, 12, 28)
+	desc.RightLegColor = Color3.fromRGB(16, 12, 28)
+	desc.DepthScale = 0.95
+	desc.WidthScale = 0.95
+	desc.HeightScale = if isHologram then 1.35 else 1.1
+	desc.ProportionScale = 0.65
+
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+	end)
+	desc:Destroy()
+
+	if not (ok and model and model:IsA("Model")) then
+		return nil
+	end
+
+	model.Name = name
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+
+	for _, inst in ipairs(model:GetDescendants()) do
+		if inst:IsA("BasePart") then
+			inst.CanCollide = false
+			inst.CastShadow = not isHologram
+			if isHologram then
+				inst.Material = Enum.Material.ForceField
+				inst.Color = accentColor
+				inst.Transparency = 0.25
+			else
+				inst.Material = Enum.Material.SmoothPlastic
+			end
+		end
+	end
+
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		root.Anchored = true
+		model.PrimaryPart = root
+	end
+
+	return model
+end
+
+local function spawnCourtyardNpc(
+	rootFolder: Folder,
+	name: string,
+	roleTitle: string,
+	promptAction: string,
+	remoteName: Net.RemoteName,
+	position: Vector3,
+	lookTarget: Vector3,
+	torsoColor: Color3,
+	accentColor: Color3,
+	phase: number
+)
 	local baseY = GameConfig.Tower.BaseY
 
-	-- Twin Obsidian Ascension Pillars framing the start of Stage 1
+	-- Gilded Obsidian Plinth
+	local plinth = makePart(
+		`{name}_Plinth`,
+		Vector3.new(6.2, 1.2, 6.2),
+		CFrame.new(position.X, baseY + 0.6, position.Z),
+		GameConfig.Colors.Obsidian,
+		Enum.Material.Slate,
+		rootFolder,
+		true
+	)
+	makePart(
+		`{name}_PlinthTrim`,
+		Vector3.new(6.5, 0.25, 6.5),
+		CFrame.new(position.X, baseY + 1.25, position.Z),
+		accentColor,
+		Enum.Material.Neon,
+		plinth,
+		false
+	)
+
+	local model = createStylizedR15Character(name, torsoColor, accentColor, false)
+	if not model then
+		return
+	end
+	model.Parent = rootFolder
+
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not (root and root:IsA("BasePart")) then
+		return
+	end
+
+	local standCF = CFrame.lookAt(
+		Vector3.new(position.X, baseY + 4.4, position.Z),
+		Vector3.new(lookTarget.X, baseY + 4.4, lookTarget.Z)
+	)
+	model:PivotTo(standCF)
+
+	-- Floating Sovereign Crown Halo above NPC Head
+	local head = model:FindFirstChild("Head")
+	local halo: BasePart? = nil
+	if head and head:IsA("BasePart") then
+		local h = makePart(
+			"NpcHalo",
+			Vector3.new(2.0, 0.22, 2.0),
+			head.CFrame * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			accentColor,
+			Enum.Material.Neon,
+			model,
+			false
+		)
+		h.Shape = Enum.PartType.Cylinder
+		halo = h
+
+		-- Crisp Overhead Architectural Nameplate
+		local tag = Instance.new("BillboardGui")
+		tag.Size = UDim2.fromOffset(190, 42)
+		tag.StudsOffset = Vector3.new(0, 2.8, 0)
+		tag.MaxDistance = 75
+		tag.Parent = head
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundColor3 = GameConfig.Colors.Obsidian
+		lbl.BackgroundTransparency = 0.16
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextColor3 = accentColor
+		lbl.TextScaled = true
+		lbl.Text = roleTitle
+		lbl.Parent = tag
+
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 6)
+		corner.Parent = lbl
+
+		local stroke = Instance.new("UIStroke")
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Color = accentColor
+		stroke.Thickness = 1
+		stroke.Parent = lbl
+	end
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = promptAction
+	prompt.ObjectText = roleTitle
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 16
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.Parent = root
+
+	prompt.Triggered:Connect(function(player: Player)
+		Net.GetEvent(remoteName):FireClient(player)
+	end)
+
+	local rightUpperArm = model:FindFirstChild("RightUpperArm")
+	local rightShoulder = if rightUpperArm then rightUpperArm:FindFirstChild("RightShoulder") else nil
+	local neck = if head then head:FindFirstChild("Neck") else nil
+
+	table.insert(animatedNpcs, {
+		Model = model,
+		Root = root,
+		Halo = halo,
+		BaseCF = standCF,
+		Phase = phase,
+		RightShoulder = if rightShoulder and rightShoulder:IsA("Motor6D") then rightShoulder else nil,
+		RightShoulderOrigin = if rightShoulder and rightShoulder:IsA("Motor6D") then rightShoulder.C0 else nil,
+		Neck = if neck and neck:IsA("Motor6D") then neck else nil,
+		NeckOrigin = if neck and neck:IsA("Motor6D") then neck.C0 else nil,
+	})
+end
+
+local function buildSkyGhostClimbers(root: Folder)
+	local baseY = GameConfig.Tower.BaseY
+	-- 6 Living Holographic R15 Climbers continuously ascending luminous arcs in the background sky!
+	for i = 1, 6 do
+		local color = if i % 2 == 0 then GameConfig.Colors.ChampagneGold else GameConfig.Colors.SoftAmethyst
+		local ghost = createStylizedR15Character(`SkyGhostClimber_{i}`, color, color, true)
+		if not ghost then
+			continue
+		end
+		ghost.Parent = root
+
+		local rootPart = ghost:FindFirstChild("HumanoidRootPart")
+		if rootPart and rootPart:IsA("BasePart") then
+			local trailAtt0 = Instance.new("Attachment")
+			trailAtt0.Position = Vector3.new(0, 1.5, 0)
+			trailAtt0.Parent = rootPart
+			local trailAtt1 = Instance.new("Attachment")
+			trailAtt1.Position = Vector3.new(0, -1.5, 0)
+			trailAtt1.Parent = rootPart
+
+			local trail = Instance.new("Trail")
+			trail.Attachment0 = trailAtt0
+			trail.Attachment1 = trailAtt1
+			trail.Color = ColorSequence.new(color)
+			trail.Lifetime = 1.4
+			trail.LightEmission = 1
+			trail.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.2),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			trail.Parent = rootPart
+		end
+
+		local lua = ghost:FindFirstChild("LeftUpperArm")
+		local rua = ghost:FindFirstChild("RightUpperArm")
+		local lul = ghost:FindFirstChild("LeftUpperLeg")
+		local rul = ghost:FindFirstChild("RightUpperLeg")
+
+		local ls = if lua then lua:FindFirstChild("LeftShoulder") else nil
+		local rs = if rua then rua:FindFirstChild("RightShoulder") else nil
+		local lh = if lul then lul:FindFirstChild("LeftHip") else nil
+		local rh = if rul then rul:FindFirstChild("RightHip") else nil
+
+		table.insert(skyGhosts, {
+			Model = ghost,
+			Radius = 52 + (i % 3) * 16,
+			BaseY = baseY + 15 + ((i - 1) * 75),
+			HeightSpan = 160,
+			AngleOffset = (i / 6) * math.pi * 2,
+			Speed = 0.24 + (i % 3) * 0.06,
+			LeftShoulder = if ls and ls:IsA("Motor6D") then ls else nil,
+			RightShoulder = if rs and rs:IsA("Motor6D") then rs else nil,
+			LeftHip = if lh and lh:IsA("Motor6D") then lh else nil,
+			RightHip = if rh and rh:IsA("Motor6D") then rh else nil,
+		})
+	end
+end
+
+local function buildAscensionArchBraziersAndTutorials(root: Folder)
+	local baseY = GameConfig.Tower.BaseY
+
+	-- Twin Obsidian Ascension Pillars framing Stage 1
 	local leftPillar = makePart(
 		"ArchLeftPillar",
 		Vector3.new(3.2, 20, 3.2),
@@ -84,7 +343,6 @@ local function buildAscensionArchAndBraziers(root: Folder)
 		root,
 		true
 	)
-	-- Crossbeam lintel
 	local lintel = makePart(
 		"ArchLintel",
 		Vector3.new(20, 2.4, 3.6),
@@ -104,9 +362,8 @@ local function buildAscensionArchAndBraziers(root: Folder)
 		false
 	)
 
-	-- Glowing Neon Sign above Ascension Arch
 	local signGui = Instance.new("BillboardGui")
-	signGui.Size = UDim2.fromOffset(240, 56)
+	signGui.Size = UDim2.fromOffset(260, 56)
 	signGui.StudsOffset = Vector3.new(0, 4.5, 0)
 	signGui.MaxDistance = 120
 	signGui.Parent = lintel
@@ -131,7 +388,6 @@ local function buildAscensionArchAndBraziers(root: Folder)
 	stroke.Thickness = 1.5
 	stroke.Parent = signLabel
 
-	-- Subtle vertical gold strips on pillars
 	for _, pillar in ipairs({ leftPillar, rightPillar }) do
 		makePart(
 			"PillarRune",
@@ -143,6 +399,41 @@ local function buildAscensionArchAndBraziers(root: Folder)
 			false
 		)
 	end
+
+	-- Holographic In-World Micro-Tutorial Sign right at Stage 1 Start
+	local tutAnchor = makePart(
+		"TutorialHoloSign",
+		Vector3.new(1, 1, 1),
+		CFrame.new(34, baseY + 7, -2),
+		GameConfig.Colors.SoftAmethyst,
+		Enum.Material.Neon,
+		root,
+		false
+	)
+	tutAnchor.Transparency = 1
+	local tutGui = Instance.new("BillboardGui")
+	tutGui.Size = UDim2.fromOffset(290, 64)
+	tutGui.MaxDistance = 65
+	tutGui.Parent = tutAnchor
+
+	local tutLbl = Instance.new("TextLabel")
+	tutLbl.Size = UDim2.fromScale(1, 1)
+	tutLbl.BackgroundColor3 = GameConfig.Colors.Obsidian
+	tutLbl.BackgroundTransparency = 0.16
+	tutLbl.Font = Enum.Font.GothamBold
+	tutLbl.TextColor3 = GameConfig.Colors.CrispWhite
+	tutLbl.TextWrapped = true
+	tutLbl.TextSize = 13
+	tutLbl.Text = "HOW TO CLIMB: [SHIFT] Lock Camera · [E] Anchor Catch Partner · [H] Clip Mode"
+	tutLbl.Parent = tutGui
+
+	local tutCorner = Instance.new("UICorner")
+	tutCorner.CornerRadius = UDim.new(0, 6)
+	tutCorner.Parent = tutLbl
+	local tutStroke = Instance.new("UIStroke")
+	tutStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	tutStroke.Color = GameConfig.Colors.SoftAmethyst
+	tutStroke.Parent = tutLbl
 
 	-- 4 Courtyard Corner Braziers with rising amethyst-gold flame particles
 	local corners = {
@@ -189,138 +480,26 @@ local function buildAscensionArchAndBraziers(root: Folder)
 		flame.LightEmission = 0.9
 		flame.Parent = ember
 	end
-end
 
-local function buildWardenNpc(root: Folder)
-	local baseY = GameConfig.Tower.BaseY
-	local npcPos = Vector3.new(22, baseY + 1.2, -10)
-	local lookTarget = Vector3.new(34, baseY + 4, -12)
-
-	-- Gilded Obsidian Plinth
-	local plinth = makePart(
-		"WardenPlinth",
-		Vector3.new(6, 1.2, 6),
-		CFrame.new(22, baseY + 0.6, -10),
-		GameConfig.Colors.Obsidian,
-		Enum.Material.Slate,
-		root,
-		true
-	)
-	makePart(
-		"PlinthTrim",
-		Vector3.new(6.3, 0.25, 6.3),
-		CFrame.new(22, baseY + 1.25, -10),
-		GameConfig.Colors.ChampagneGold,
-		Enum.Material.Neon,
-		plinth,
-		false
-	)
-
-	-- Stylized Architectural Guardian NPC ("THE WARDEN")
-	local npcFolder = Instance.new("Model")
-	npcFolder.Name = "TheWardenNPC"
-	npcFolder.Parent = root
-
-	local baseCF =
-		CFrame.lookAt(npcPos + Vector3.new(0, 3.2, 0), Vector3.new(lookTarget.X, npcPos.Y + 3.2, lookTarget.Z))
-
-	local torso = makePart(
-		"WardenTorso",
-		Vector3.new(2.2, 3.4, 1.2),
-		baseCF,
-		GameConfig.Colors.Obsidian,
-		Enum.Material.SmoothPlastic,
-		npcFolder,
-		true
-	)
-	makePart(
-		"WardenChestRune",
-		Vector3.new(0.45, 2.2, 1.26),
-		baseCF,
-		GameConfig.Colors.ChampagneGold,
-		Enum.Material.Neon,
-		torso,
-		false
-	)
-
-	local head = makePart(
-		"WardenHead",
-		Vector3.new(1.5, 1.5, 1.5),
-		baseCF * CFrame.new(0, 2.65, 0),
-		Color3.fromRGB(28, 20, 44),
-		Enum.Material.SmoothPlastic,
-		npcFolder,
-		false
-	)
-	-- Glowing Amethyst Visor Eyes
-	makePart(
-		"WardenVisor",
-		Vector3.new(1.1, 0.28, 0.2),
-		head.CFrame * CFrame.new(0, 0.12, -0.72),
-		GameConfig.Colors.SoftAmethyst,
-		Enum.Material.Neon,
-		head,
-		false
-	)
-	-- Floating Champagne-Gold Sovereign Halo
-	local halo = makePart(
-		"WardenHalo",
-		Vector3.new(2.2, 0.28, 2.2),
-		head.CFrame * CFrame.new(0, 1.25, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		GameConfig.Colors.ChampagneGold,
-		Enum.Material.Neon,
-		npcFolder,
-		false
-	)
-	halo.Shape = Enum.PartType.Cylinder
-
-	-- Nameplate Billboard
-	local tag = Instance.new("BillboardGui")
-	tag.Size = UDim2.fromOffset(180, 44)
-	tag.StudsOffset = Vector3.new(0, 3.8, 0)
-	tag.MaxDistance = 75
-	tag.Parent = head
-
-	local tagLbl = Instance.new("TextLabel")
-	tagLbl.Size = UDim2.fromScale(1, 1)
-	tagLbl.BackgroundColor3 = GameConfig.Colors.Obsidian
-	tagLbl.BackgroundTransparency = 0.2
-	tagLbl.Font = Enum.Font.GothamBold
-	tagLbl.TextColor3 = GameConfig.Colors.ChampagneGold
-	tagLbl.TextScaled = true
-	tagLbl.Text = "THE WARDEN · LORE"
-	tagLbl.Parent = tag
-
-	local tCorner = Instance.new("UICorner")
-	tCorner.CornerRadius = UDim.new(0, 6)
-	tCorner.Parent = tagLbl
-
-	-- Interactive ProximityPrompt -> opens Story & Guide Modal!
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Speak to The Warden"
-	prompt.ObjectText = "Legend of the 500m Crown"
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 16
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.Parent = torso
-
-	prompt.Triggered:Connect(function(player: Player)
-		Net.GetEvent("OpenWardenStory"):FireClient(player)
-	end)
-
-	wardenRig = {
-		Torso = torso,
-		Head = head,
-		Halo = halo,
-		BasePos = npcPos + Vector3.new(0, 3.2, 0),
-		Facing = Vector3.new(lookTarget.X, npcPos.Y + 3.2, lookTarget.Z),
-	}
+	-- 8 Distant Vertical Horizon Aurora Skybeams
+	for i = 1, 8 do
+		local a = (i / 8) * math.pi * 2
+		local beam = makePart(
+			`HorizonAurora_{i}`,
+			Vector3.new(4, 1900, 4),
+			CFrame.new(math.cos(a) * 210, baseY + 900, math.sin(a) * 210),
+			if i % 2 == 0 then GameConfig.Colors.SoftAmethyst else GameConfig.Colors.ChampagneGold,
+			Enum.Material.Neon,
+			root,
+			false
+		)
+		beam.Transparency = 0.78
+	end
 end
 
 local function buildOrbitingMonolithsAndSkyHalos(root: Folder)
 	local baseY = GameConfig.Tower.BaseY
 
-	-- 18 Monumental Floating Obsidian Monoliths orbiting the 500m sky-tower
 	for i = 1, 18 do
 		local heightMeters = 25 + (i * 25)
 		local y = baseY + (heightMeters * GameConfig.Tower.StudsPerMeter)
@@ -359,7 +538,6 @@ local function buildOrbitingMonolithsAndSkyHalos(root: Folder)
 		})
 	end
 
-	-- 5 Massive Rotating Zone Sky-Gate Halo Rings at 100m, 200m, 300m, 400m, 500m
 	local ringZones = { 100, 200, 300, 400, 500 }
 	for idx, meters in ipairs(ringZones) do
 		local y = baseY + (meters * GameConfig.Tower.StudsPerMeter)
@@ -400,12 +578,62 @@ function WorldAndStoryService.Init()
 	root.Name = "TetheredAtmosphereWorld"
 	root.Parent = Workspace
 
+	-- Starlight Skybox Polish
+	if not Lighting:FindFirstChildOfClass("Sky") then
+		local sky = Instance.new("Sky")
+		sky.StarCount = 3000
+		sky.CelestialBodiesShown = true
+		sky.Parent = Lighting
+	end
+
 	table.clear(orbitMonoliths)
 	table.clear(haloRings)
+	table.clear(animatedNpcs)
+	table.clear(skyGhosts)
 
-	buildAscensionArchAndBraziers(root)
-	buildWardenNpc(root)
+	buildAscensionArchBraziersAndTutorials(root)
 	buildOrbitingMonolithsAndSkyHalos(root)
+
+	local spawnLook = Vector3.new(34, GameConfig.Tower.BaseY + 4, -12)
+	-- 3 Real Dressed R15 Animated Courtyard NPCs!
+	spawnCourtyardNpc(
+		root,
+		"TheWardenNPC",
+		"THE WARDEN · LORE",
+		"Speak to The Warden",
+		"OpenWardenStory",
+		Vector3.new(20, 0, -10),
+		spawnLook,
+		Color3.fromRGB(24, 16, 42),
+		GameConfig.Colors.ChampagneGold,
+		0
+	)
+	spawnCourtyardNpc(
+		root,
+		"TheArtificerNPC",
+		"THE ARTIFICER · GEAR",
+		"Open Gear & Skins Forge",
+		"OpenShopModal",
+		Vector3.new(20, 0, -2),
+		spawnLook,
+		Color3.fromRGB(40, 22, 68),
+		GameConfig.Colors.SoftAmethyst,
+		1.8
+	)
+	spawnCourtyardNpc(
+		root,
+		"TheHeraldNPC",
+		"THE HERALD · CLANS & DUELS",
+		"Open Clans & Competitions",
+		"OpenSocialArena",
+		Vector3.new(22, 0, -20),
+		spawnLook,
+		Color3.fromRGB(18, 28, 52),
+		GameConfig.Colors.SuccessMint,
+		3.6
+	)
+
+	buildSkyGhostClimbers(root)
 end
 
 function WorldAndStoryService.Start()
@@ -413,7 +641,7 @@ function WorldAndStoryService.Start()
 	RunService.Heartbeat:Connect(function(dt: number)
 		elapsed += dt
 
-		-- Animate monumental orbiting monoliths in the background sky
+		-- Animate monumental orbiting monoliths
 		for _, m in ipairs(orbitMonoliths) do
 			if m.Part.Parent then
 				local a = m.AngleOffset + (elapsed * m.OrbitSpeed)
@@ -436,17 +664,57 @@ function WorldAndStoryService.Start()
 			end
 		end
 
-		-- Animate The Warden NPC (smooth hovering/breathing + spinning crown halo)
-		if wardenRig and wardenRig.Torso.Parent then
-			local hover = math.sin(elapsed * 2.1) * 0.35
-			local baseCF = CFrame.lookAt(wardenRig.BasePos + Vector3.new(0, hover, 0), wardenRig.Facing)
-			wardenRig.Torso.CFrame = baseCF
-			wardenRig.Head.CFrame = baseCF
-				* CFrame.new(0, 2.65, 0)
-				* CFrame.Angles(0, math.sin(elapsed * 0.9) * 0.22, 0)
-			wardenRig.Halo.CFrame = wardenRig.Head.CFrame
-				* CFrame.new(0, 1.25 + math.cos(elapsed * 2.1) * 0.1, 0)
-				* CFrame.Angles(0, elapsed * 1.4, math.rad(90))
+		-- Animate 3 Dressed R15 Courtyard NPCs (subtle breathing, head turn, beckoning wave, spinning halo)
+		for _, npc in ipairs(animatedNpcs) do
+			if npc.Root.Parent then
+				local p = elapsed + npc.Phase
+				if npc.Halo and npc.Halo.Parent then
+					local head = npc.Model:FindFirstChild("Head")
+					if head and head:IsA("BasePart") then
+						npc.Halo.CFrame = head.CFrame
+							* CFrame.new(0, 1.2 + math.sin(p * 2.2) * 0.1, 0)
+							* CFrame.Angles(0, p * 1.4, math.rad(90))
+					end
+				end
+				if npc.Neck and npc.NeckOrigin then
+					npc.Neck.C0 = npc.NeckOrigin * CFrame.Angles(math.sin(p * 1.4) * 0.06, math.sin(p * 0.8) * 0.24, 0)
+				end
+				if npc.RightShoulder and npc.RightShoulderOrigin then
+					npc.RightShoulder.C0 = npc.RightShoulderOrigin
+						* CFrame.Angles(math.sin(p * 2.0) * 0.18 + 0.15, 0, math.sin(p * 1.5) * 0.08)
+				end
+			end
+		end
+
+		-- Animate 6 Living Holographic Sky Ghost Climbers leaping up luminous spiral paths!
+		for _, ghost in ipairs(skyGhosts) do
+			if ghost.Model.Parent then
+				local cycle = ((elapsed * ghost.Speed) + ghost.AngleOffset) % (math.pi * 2)
+				local climbProgress = (cycle / (math.pi * 2))
+				local y = ghost.BaseY
+					+ (climbProgress * ghost.HeightSpan)
+					+ math.abs(math.sin(elapsed * 4.5 + ghost.AngleOffset)) * 3.5
+				local a = cycle * 2.5
+				local pos = Vector3.new(math.cos(a) * ghost.Radius, y, math.sin(a) * ghost.Radius)
+				local nextA = a + 0.1
+				local lookPos = Vector3.new(math.cos(nextA) * ghost.Radius, y + 1.5, math.sin(nextA) * ghost.Radius)
+				ghost.Model:PivotTo(CFrame.lookAt(pos, lookPos))
+
+				-- Dynamic running/leaping limb swing
+				local swing = math.sin(elapsed * 8.5 + ghost.AngleOffset) * 0.75
+				if ghost.LeftShoulder then
+					ghost.LeftShoulder.Transform = CFrame.Angles(swing, 0, 0)
+				end
+				if ghost.RightShoulder then
+					ghost.RightShoulder.Transform = CFrame.Angles(-swing, 0, 0)
+				end
+				if ghost.LeftHip then
+					ghost.LeftHip.Transform = CFrame.Angles(-swing * 0.85, 0, 0)
+				end
+				if ghost.RightHip then
+					ghost.RightHip.Transform = CFrame.Angles(swing * 0.85, 0, 0)
+				end
+			end
 		end
 	end)
 end

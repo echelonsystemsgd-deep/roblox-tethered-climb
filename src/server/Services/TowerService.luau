@@ -76,6 +76,27 @@ local tetherCheckProvider: ((Player) -> boolean)? = nil
 local summitCallback: ((Player, number, number) -> ())? = nil
 local teleportGraceCallback: ((Player, number) -> ())? = nil
 
+local DCO_TIERS = {
+	{ MaxStage = 5, Name = "EFFORTLESS", Color = Color3.fromRGB(110, 231, 183) },
+	{ MaxStage = 10, Name = "EASY", Color = Color3.fromRGB(162, 230, 120) },
+	{ MaxStage = 15, Name = "MEDIUM", Color = Color3.fromRGB(245, 224, 102) },
+	{ MaxStage = 20, Name = "HARD", Color = Color3.fromRGB(245, 175, 72) },
+	{ MaxStage = 25, Name = "DIFFICULT", Color = Color3.fromRGB(240, 120, 72) },
+	{ MaxStage = 30, Name = "CHALLENGING", Color = Color3.fromRGB(235, 87, 108) },
+	{ MaxStage = 35, Name = "INTENSE", Color = Color3.fromRGB(205, 92, 224) },
+	{ MaxStage = 44, Name = "REMORSELESS", Color = Color3.fromRGB(183, 148, 246) },
+	{ MaxStage = 50, Name = "SOVEREIGN", Color = Color3.fromRGB(212, 175, 55) },
+}
+
+local function getDcoTier(stageNum: number): (string, Color3)
+	for _, tier in ipairs(DCO_TIERS) do
+		if stageNum <= tier.MaxStage then
+			return tier.Name, tier.Color
+		end
+	end
+	return "SOVEREIGN", GameConfig.Colors.ChampagneGold
+end
+
 local function applyTrim(parent: BasePart, trimColor: Color3)
 	local trim = Instance.new("Part")
 	trim.Name = "GoldTrim"
@@ -492,6 +513,62 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 				end
 			end)
 		end)
+	elseif def.Kind == "WraparoundWall" then
+		-- Classic DCO skill obstacle: narrow platform with a vertical glass wall to Shift-Lock wrap around!
+		local ledge = createArchitecturalPart(
+			"WraparoundLedge",
+			def.Size,
+			cf,
+			zoneTheme.PrimaryColor,
+			Enum.Material.Slate,
+			parent
+		)
+		ledge:SetAttribute("SafeLedge", true)
+		applyTrim(ledge, zoneTheme.TrimColor)
+
+		local wall = createArchitecturalPart(
+			"WraparoundBlocker",
+			Vector3.new(def.Size.X * 0.72, 9.5, 1.4),
+			cf * CFrame.new(0, 5.5, 0),
+			GameConfig.Colors.SoftAmethyst,
+			Enum.Material.Glass,
+			parent
+		)
+		wall.Transparency = 0.25
+		applyTrim(wall, GameConfig.Colors.ChampagneGold)
+	elseif def.Kind == "Headhitter" then
+		-- Classic DCO timed jump under a low architectural obsidian beam
+		local ledge = createArchitecturalPart(
+			"HeadhitterLedge",
+			def.Size,
+			cf,
+			zoneTheme.PrimaryColor,
+			Enum.Material.Slate,
+			parent
+		)
+		ledge:SetAttribute("SafeLedge", true)
+		applyTrim(ledge, zoneTheme.TrimColor)
+
+		local beam = createArchitecturalPart(
+			"HeadhitterBeam",
+			Vector3.new(def.Size.X, 1.4, 3.2),
+			cf * CFrame.new(0, 6.4, 0),
+			GameConfig.Colors.Obsidian,
+			Enum.Material.SmoothPlastic,
+			parent
+		)
+		applyTrim(beam, GameConfig.Colors.DangerRed)
+	elseif def.Kind == "TrussClimb" then
+		-- Glowing gilded climbable TrussPart vertical ascent
+		local truss = Instance.new("TrussPart")
+		truss.Name = "GildedTruss"
+		truss.Anchored = true
+		truss.CanCollide = true
+		truss.Size = Vector3.new(2, def.Size.Y, 2)
+		truss.CFrame = cf
+		truss.Color = GameConfig.Colors.ChampagneGold
+		truss.Material = Enum.Material.Metal
+		truss.Parent = parent
 	end
 end
 
@@ -548,16 +625,15 @@ local function buildStageCheckpoint(stage: StageDef, parent: Instance)
 	billboard.MaxDistance = 85
 	billboard.Parent = pad
 
+	local tierName, tierColor = getDcoTier(stage.StageNumber)
 	local label = Instance.new("TextLabel")
 	label.BackgroundColor3 = GameConfig.Colors.Obsidian
 	label.BackgroundTransparency = 0.16
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = GameConfig.Colors.ChampagneGold
+	label.TextColor3 = tierColor
 	label.TextScaled = true
-	label.Text = if stage.IsSummit
-		then "500m CHAMPAGNE SUMMIT"
-		else `STAGE {stage.StageNumber}  ·  {stage.StageNumber * 10}m`
+	label.Text = if stage.IsSummit then "500m CHAMPAGNE SUMMIT" else `STAGE {stage.StageNumber} · {tierName}`
 	label.Parent = billboard
 
 	local corner = Instance.new("UICorner")
