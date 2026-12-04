@@ -64,11 +64,11 @@ local function applyCharacterPerks(player: Player, character: Model)
 	if ownsCoil and coilEnabled[player] then
 		humanoid.WalkSpeed = 20
 		humanoid.UseJumpPower = true
-		humanoid.JumpPower = 62
+		humanoid.JumpPower = 66
 	else
 		humanoid.WalkSpeed = 15
 		humanoid.UseJumpPower = true
-		humanoid.JumpPower = 52
+		humanoid.JumpPower = 56
 	end
 
 	-- Floating VIP Champagne Gold Crown

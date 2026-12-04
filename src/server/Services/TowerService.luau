@@ -55,11 +55,6 @@ type PendulumRuntime = {
 	Rod: BasePart,
 }
 
-type WindZoneRuntime = {
-	Part: BasePart,
-	Force: Vector3,
-}
-
 local TowerService = {}
 
 local towerFolder: Folder? = nil
@@ -71,7 +66,6 @@ local playerTroves: { [Player]: Trove.Trove } = {}
 local movingPlatforms: { MovingPlatformRuntime } = {}
 local spinningBeams: { SpinningBeamRuntime } = {}
 local pendulums: { PendulumRuntime } = {}
-local windZones: { WindZoneRuntime } = {}
 
 local coinMultiplierProvider: ((Player) -> number)? = nil
 local checkpointLockProvider: ((Player) -> boolean)? = nil
@@ -250,12 +244,22 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			"BouncePad",
 			def.Size,
 			cf,
-			GameConfig.Colors.SoftAmethyst,
-			Enum.Material.Neon,
+			Color3.fromRGB(122, 82, 214),
+			Enum.Material.SmoothPlastic,
 			parent
 		)
 		part:SetAttribute("SafeLedge", true)
 		applyTrim(part, GameConfig.Colors.ChampagneGold)
+
+		local padGlow = createArchitecturalPart(
+			"BouncePadCore",
+			Vector3.new(def.Size.X * 0.55, 0.25, def.Size.Z * 0.55),
+			cf * CFrame.new(0, def.Size.Y * 0.5 + 0.08, 0),
+			GameConfig.Colors.SoftAmethyst,
+			Enum.Material.Neon,
+			part
+		)
+		padGlow.CanCollide = false
 
 		local bouncePower = def.BouncePower or 85
 		local cooldowns: { [Player]: number } = {}
@@ -423,6 +427,7 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 			end
 		end)
 	elseif def.Kind == "WindZone" then
+		local windForce = def.WindForce or Vector3.new(25, 0, 0)
 		local zone = createArchitecturalPart(
 			"WindZone",
 			def.Size,
@@ -433,6 +438,9 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 		)
 		zone.CanCollide = false
 		zone.Transparency = 0.88
+		-- Tag for client-side network-owned wind physics
+		zone:SetAttribute("IsWindZone", true)
+		zone:SetAttribute("WindForce", windForce)
 
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Color = ColorSequence.new(Color3.fromRGB(185, 220, 255))
@@ -445,11 +453,6 @@ local function buildObstacle(def: ObstacleDef, zoneId: number, parent: Instance)
 		emitter.Rate = 24
 		emitter.Speed = NumberRange.new(16, 26)
 		emitter.Parent = zone
-
-		table.insert(windZones, {
-			Part = zone,
-			Force = def.WindForce or Vector3.new(25, 0, 0),
-		})
 	elseif def.Kind == "DuoSwitchBridge" then
 		-- Base platform with two Duo pads + automatic Solo bypass pad so solo players are never soft-locked
 		local basePad =
@@ -556,10 +559,10 @@ local function buildStageCheckpoint(stage: StageDef, parent: Instance)
 
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "StageSign"
-	billboard.Size = if stage.IsSummit then UDim2.fromOffset(260, 56) else UDim2.fromOffset(160, 44)
-	billboard.StudsOffset = if stage.IsSummit then Vector3.new(0, 12, 0) else Vector3.new(0, 6.5, 0)
+	billboard.Size = if stage.IsSummit then UDim2.fromOffset(250, 52) else UDim2.fromOffset(136, 34)
+	billboard.StudsOffset = if stage.IsSummit then Vector3.new(0, 12, 0) else Vector3.new(0, 5.2, 0)
 	billboard.AlwaysOnTop = false
-	billboard.MaxDistance = 140
+	billboard.MaxDistance = 85
 	billboard.Parent = pad
 
 	local label = Instance.new("TextLabel")
@@ -808,10 +811,10 @@ local function setupCharacter(player: Player, character: Model)
 		return
 	end
 	if humanoid and humanoid:IsA("Humanoid") then
-		-- Snappy, controlled platforming feel (not twitchy)
+		-- Snappy, forgiving R6/R15 platforming feel (~8 studs max jump height for 5.8-stud steps)
 		humanoid.WalkSpeed = 15
 		humanoid.UseJumpPower = true
-		humanoid.JumpPower = 52
+		humanoid.JumpPower = 56
 	end
 
 	local state = playerStates[player]
@@ -979,15 +982,6 @@ function TowerService.Start()
 				continue
 			end
 
-			-- Apply lateral wind forces when inside a WindZone
-			for _, wz in ipairs(windZones) do
-				local rel = wz.Part.CFrame:PointToObjectSpace(root.Position)
-				local half = wz.Part.Size * 0.5
-				if math.abs(rel.X) <= half.X and math.abs(rel.Y) <= half.Y and math.abs(rel.Z) <= half.Z then
-					root.AssemblyLinearVelocity += wz.Force * dt
-				end
-			end
-
 			local meters = GameConfig.StudsToMeters(root.Position.Y)
 			if meters > state.HighestMeters then
 				state.HighestMeters = meters
@@ -1006,6 +1000,7 @@ function TowerService.Start()
 				end
 			elseif
 				not state.FallNotified
+				and state.LastSafeCFrame.Position.Y > (GameConfig.Tower.BaseY + 25)
 				and (state.LastSafeCFrame.Position.Y - root.Position.Y) > GameConfig.Tower.FallSaveTriggerStuds
 			then
 				state.FallNotified = true

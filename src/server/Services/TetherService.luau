@@ -9,6 +9,8 @@ local GameConfig = require(Shared.Config.GameConfig)
 local Net = require(Shared.Net)
 local Trove = require(Shared.Trove)
 
+local AnalyticsService = require(script.Parent.AnalyticsService)
+
 type TetherPair = {
 	PlayerA: Player,
 	PlayerB: Player,
@@ -181,6 +183,22 @@ local function attachRopeToCharacters(pair: TetherPair)
 	rope.Visible = false
 	rope.Parent = rootA
 
+	-- Real engine-simulated SpringConstraint for smooth elastic tension damping across client-owned rigs
+	local spring = Instance.new("SpringConstraint")
+	spring.Name = "ElasticTetherSpring"
+	spring.Attachment0 = attA
+	spring.Attachment1 = attB
+	spring.FreeLength = GameConfig.Tether.RopeLength * GameConfig.Tether.TensionStartRatio
+	spring.Stiffness = 160
+	spring.Damping = 32
+	spring.MaxForce = 9000
+	spring.LimitsEnabled = true
+	spring.MinLength = 0
+	spring.MaxLength = GameConfig.Tether.RopeLength
+	spring.Visible = false
+	spring.Parent = rootA
+	pair.Trove:Add(spring)
+
 	-- Dual-layered dark-luxury glowing tether beam (Amethyst aura + Champagne Gold core)
 	local beamPrimary = Instance.new("Beam")
 	beamPrimary.Name = "TetherBeamAura"
@@ -330,6 +348,8 @@ function TetherService.CreateTether(playerA: Player, playerB: Player): boolean
 
 	notifyTetherState(playerA, playerB, isFriend)
 	notifyTetherState(playerB, playerA, isFriend)
+	AnalyticsService.LogFunnelStep(playerA, "FirstTetherLinked")
+	AnalyticsService.LogFunnelStep(playerB, "FirstTetherLinked")
 
 	local bonusText = if isFriend then " (+25% FRIEND COINS + DUO CROWN)" else ""
 	Net.GetEvent("ToastNotification"):FireClient(playerA, `Tethered with {playerB.DisplayName}!{bonusText}`, "Success")
@@ -597,33 +617,13 @@ function TetherService.Start()
 				pair.BeamPrimary.Width1 = 0.36 + (tensionGlow * 0.24)
 			end
 
-			-- Elastic damping when taut
+			-- Detect heroic mid-air catch when taut!
 			if ratio >= GameConfig.Tether.TensionStartRatio and dist > 0.1 then
-				local dir = delta / dist
-				local stretch = dist - (GameConfig.Tether.RopeLength * GameConfig.Tether.TensionStartRatio)
-				local relVel = (rootB.AssemblyLinearVelocity - rootA.AssemblyLinearVelocity):Dot(dir)
-				local pullMag = math.clamp(
-					(stretch * GameConfig.Tether.SpringStiffness) + (relVel * GameConfig.Tether.SpringDamping),
-					0,
-					GameConfig.Tether.MaxPullImpulse
-				)
-
 				local anchorA = anchorStates[pair.PlayerA]
 				local anchorB = anchorStates[pair.PlayerB]
 				local aAnchored = anchorA ~= nil and anchorA.Active
 				local bAnchored = anchorB ~= nil and anchorB.Active
 
-				-- Apply elastic damping impulse (anchored player absorbs momentum to catch dangling partner!)
-				if aAnchored and not bAnchored then
-					rootB.AssemblyLinearVelocity -= dir * (pullMag * dt * 2.2)
-				elseif bAnchored and not aAnchored then
-					rootA.AssemblyLinearVelocity += dir * (pullMag * dt * 2.2)
-				elseif not aAnchored and not bAnchored then
-					rootA.AssemblyLinearVelocity += dir * (pullMag * dt)
-					rootB.AssemblyLinearVelocity -= dir * (pullMag * dt)
-				end
-
-				-- Detect heroic mid-air catch!
 				local now = os.clock()
 				local caughtB = aAnchored and (rootB.Position.Y < rootA.Position.Y - 4)
 				local caughtA = bAnchored and (rootA.Position.Y < rootB.Position.Y - 4)

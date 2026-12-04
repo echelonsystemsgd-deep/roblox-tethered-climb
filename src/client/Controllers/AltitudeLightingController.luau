@@ -45,9 +45,9 @@ local function ensureEffects()
 	else
 		local bl = Instance.new("BloomEffect")
 		bl.Name = "TetheredBloom"
-		bl.Intensity = 0.35
-		bl.Size = 20
-		bl.Threshold = 1.15
+		bl.Intensity = 0.2
+		bl.Size = 18
+		bl.Threshold = 1.45
 		bl.Parent = Lighting
 		bloom = bl
 	end
@@ -101,7 +101,7 @@ function AltitudeLightingController.Start()
 
 		local heightFactor = math.clamp(meters / GameConfig.Tower.MaxMeters, 0, 1)
 		if bloom then
-			local targetIntensity = 0.32 + (heightFactor * 0.28)
+			local targetIntensity = 0.18 + (heightFactor * 0.2)
 			bloom.Intensity += (targetIntensity - bloom.Intensity) * smooth
 		end
 		if colorCorrection then

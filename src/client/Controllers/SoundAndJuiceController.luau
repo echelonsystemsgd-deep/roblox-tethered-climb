@@ -113,6 +113,31 @@ function SoundAndJuiceController.Start()
 		end
 	end)
 
+	-- Client-side network-owned WindZone lateral gusts
+	RunService.Heartbeat:Connect(function(dt: number)
+		local character = localPlayer.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if not (root and root:IsA("BasePart")) then
+			return
+		end
+		local tower = Workspace:FindFirstChild("TetheredTower")
+		if not tower then
+			return
+		end
+		local overlapParams = OverlapParams.new()
+		overlapParams.FilterType = Enum.RaycastFilterType.Include
+		overlapParams.FilterDescendantsInstances = { tower }
+		local touching = Workspace:GetPartBoundsInBox(root.CFrame, Vector3.new(2, 4, 2), overlapParams)
+		for _, part in ipairs(touching) do
+			if part:GetAttribute("IsWindZone") == true then
+				local windForce = part:GetAttribute("WindForce")
+				if typeof(windForce) == "Vector3" then
+					root.AssemblyLinearVelocity += windForce * dt
+				end
+			end
+		end
+	end)
+
 	RunService.RenderStepped:Connect(function(dt: number)
 		if shakeMagnitude <= 0.005 then
 			shakeMagnitude = 0
